@@ -7,7 +7,7 @@
 - **`_math_shared/`**（单一真源，各技能通过相对软链接复用）
   - `word/`：`docx_exam_builder.py`（自动零空格、正斜体分词、LaTeX 转原生 OMML、分式 `w:sz=30` 补偿、标准减号 `−`、关闭 `autoSpaceDE/DN`）、`docx_inplace_patcher.py`、`inspect_docx_worksheet.py`、`group_images_and_captions.py`（`<wpg:wgp>` 图片与独立字号图注组合）。
   - `drawing/`：`textbook_figure_engine.py`（PyMuPDF 600 DPI 真矢量绘图）、`audit_figure_script.py`、`exam_figure_engine.py`。
-  - `html/`：`compile_courseware.py` 与 `layers/`（全屏真矢量画板 `pptFullBoard`、统一同步批注引擎、按需 `fullStem`/`.clue` 审题浮层）。
+  - `html/`：`compile_courseware.py`（编译 + 每页每步静态审查，一次列出全部问题）、`classroom_audit.mjs`（Playwright 真浏览器课堂实测验收与逐页截图）与 `layers/`（全屏真矢量画板 `pptFullBoard`、统一同步批注引擎、按需 `fullStem`/`.clue` 审题浮层、翻页笔逐步揭示）。
 - **`rules/AGENTS.md`**：全局数学排版铁律与技能路由表。
 - **`skills/`**：5 个职责互不重叠的独立技能：
   1. `math-worksheet-pipeline`：学生学案（`.docx`）新建、原地修补与印前门禁。

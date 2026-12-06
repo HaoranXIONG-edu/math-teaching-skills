@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, os, re, shutil, subprocess, tempfile
+import argparse, os, re, shutil, subprocess, sys, tempfile
 
 def run_js_check(js_file_path, is_syntax_only=False):
     if shutil.which("osascript"):
@@ -188,35 +188,37 @@ for (var pi = 0; pi < window.COURSEWARE_PHASES.length; pi++) {
     throw new Error("Top flowbar phase subtitle overflow: '" + ph[1] + "' exceeds 10 chars (causes chevron text clipping)!");
   }
 }
+var __errors = [];
+function __fail(msg) { if (__errors.indexOf(msg) < 0) __errors.push(msg); }
 for (var idx = 0; idx < slides.length; idx++) {
   var sl = slides[idx];
   if (!sl.cover && (sl.html.indexOf("screen-page") < 0 || sl.html.indexOf("screen-lower") < 0)) {
-    throw new Error("Slide " + idx + " missing .screen-page or .screen-lower wrapper!");
+    __fail("Slide " + idx + " missing .screen-page or .screen-lower wrapper!");
   }
   if (!sl.cover && typeof sl.phase === "number" && (sl.phase < 0 || sl.phase >= window.COURSEWARE_PHASES.length)) {
-    throw new Error("Slide " + idx + " (" + (sl.navTag || sl.title) + ") invalid phase index " + sl.phase + ": must be 0.." + (window.COURSEWARE_PHASES.length - 1) + "!");
+    __fail("Slide " + idx + " (" + (sl.navTag || sl.title) + ") invalid phase index " + sl.phase + ": must be 0.." + (window.COURSEWARE_PHASES.length - 1) + "!");
   }
   if (!sl.cover) {
     var stemM = String(sl.html || "").match(/<div class="screen-stem">([\\s\\S]*?)<\\/div>\\s*<div class="screen-lower/);
     if (stemM && stemM[1].trim() && !/<(p|div|h[1-6]|ul|ol|table)\\b/i.test(stemM[1].trim())) {
-      throw new Error("Slide " + idx + " (" + (sl.navTag || sl.title) + ") .screen-stem must wrap text in <p>...</p> for 30px classroom projection font size!");
+      __fail("Slide " + idx + " (" + (sl.navTag || sl.title) + ") .screen-stem must wrap text in <p>...</p> for 30px classroom projection font size!");
     }
   }
   var plainSlideHtml = String(sl.html || "").replace(/<[^>]+>/g, "");
   if (/<\\/?(?:span|div|i|b|sup|sub)\\b|span>|<i class=\\"m\\">span<\\/i>/i.test(plainSlideHtml) || /<i class=\\"m\\">span<\\/i>/.test(String(sl.html || ""))) {
-    throw new Error("Slide " + idx + " (" + sl.navTag + ") CORRUPTED HTML TAG LEAK IN TEXT: Found literal 'span>' or '<i class=\\"m\\">span</i>' in rendered slide HTML!");
+    __fail("Slide " + idx + " (" + sl.navTag + ") CORRUPTED HTML TAG LEAK IN TEXT: Found literal 'span>' or '<i class=\\"m\\">span</i>' in rendered slide HTML!");
   }
   if (/data-ans="[^"]*<[^>]*class="/.test(String(sl.html || ""))) {
-    throw new Error("Slide " + idx + " (" + sl.navTag + ") BROKEN data-ans ATTRIBUTE: Double-quoted HTML inside data-ans=\\"...\\"! Use single quotes data-ans='...' instead.");
+    __fail("Slide " + idx + " (" + sl.navTag + ") BROKEN data-ans ATTRIBUTE: Double-quoted HTML inside data-ans=\\"...\\"! Use single quotes data-ans='...' instead.");
   }
   if (/⌒[A-Za-z<]/.test(String(sl.html || ""))) {
-    throw new Error("Slide " + idx + " (" + sl.navTag + ") RAW ARC SYMBOL '⌒' DETECTED: Use .arc-over (top arc) in HTML or '弧AB' in SVG text instead of prefix '⌒'!");
+    __fail("Slide " + idx + " (" + sl.navTag + ") RAW ARC SYMBOL '⌒' DETECTED: Use .arc-over (top arc) in HTML or '弧AB' in SVG text instead of prefix '⌒'!");
   }
   if (/(?:∽|相似)[^。；！\\n≅≌]{0,28}[（(]\\s*(?:AA|SAS|SSS|ASA|AAS|HL)\\s*[）)]/.test(plainSlideHtml)) {
-    throw new Error("Slide " + idx + " (" + sl.navTag + ") FORBIDDEN SIMILARITY PROOF SYMBOL: Triangle similarity (∽ / 相似) must NEVER have (AA)/(SAS)/(SSS) in parentheses (only congruence ≌ uses them)!");
+    __fail("Slide " + idx + " (" + sl.navTag + ") FORBIDDEN SIMILARITY PROOF SYMBOL: Triangle similarity (∽ / 相似) must NEVER have (AA)/(SAS)/(SSS) in parentheses (only congruence ≌ uses them)!");
   }
   if (/√/.test(String(sl.html || ""))) {
-    throw new Error("Slide " + idx + " (" + sl.navTag + ") BARE RADICAL '√' IN HTML WITHOUT .sqrt VINCULUM: Use '<span class=\\"sqrt\\"><span class=\\"num\\">3</span></span>' instead of raw '√3' so the horizontal top bar (vinculum) is rendered and KaiTi checkmark fallback never occurs!");
+    __fail("Slide " + idx + " (" + sl.navTag + ") BARE RADICAL '√' IN HTML WITHOUT .sqrt VINCULUM: Use '<span class=\\"sqrt\\"><span class=\\"num\\">3</span></span>' instead of raw '√3' so the horizontal top bar (vinculum) is rendered and KaiTi checkmark fallback never occurs!");
   }
   var cleanedSlideText = plainSlideHtml
     .replace(/(?:^|\\n)\\s*\\d+(?:\\.\\d+)*\\.?\\s+/g, " ")
@@ -255,18 +257,18 @@ for (var idx = 0; idx < slides.length; idx++) {
   var st = { step: 0, manualBlocks: {}, manualCells: {}, manualNotes: {}, manualProbNodes: {}, manualOverrides: {} };
   if (typeof fn === "function") fn(st, true);
   else { if (fn.init) fn.init(st); fn.render(st); }
-  var dotMatches = (controlsEl.innerHTML || "").match(/data-step-goto=["'](\\d+)["']/g) || [];
+  var dotMatches = (controlsEl.innerHTML || "").match(/data-(?:step-goto|jump-step)=["'](\\d+)["']/g) || [];
   var dotCount = dotMatches.length;
   if (stepCardCount > 0 && dotCount > 0 && stepCardCount !== dotCount) {
-    throw new Error("Slide " + idx + " (" + sl.sim + ") 1-to-1 step mismatch: has " + stepCardCount + " .step cards in HTML but stepBar(step, " + dotCount + ") has " + dotCount + " progress dots! They MUST be strictly equal.");
+    __fail("Slide " + idx + " (" + sl.sim + ") 1-to-1 step mismatch: has " + stepCardCount + " .step cards in HTML but stepBar(step, " + dotCount + ") has " + dotCount + " progress dots! They MUST be strictly equal.");
   }
   if (maxBlankStep > dotCount && dotCount > 0) {
-    throw new Error("Slide " + idx + " (" + sl.sim + ") has screen-blank with data-step=" + maxBlankStep + " exceeding maxStep=" + dotCount + "!");
+    __fail("Slide " + idx + " (" + sl.sim + ") has screen-blank with data-step=" + maxBlankStep + " exceeding maxStep=" + dotCount + "!");
   }
   var modeBtnMatches = (controlsEl.innerHTML || "").match(/data-mode-key=/g) || [];
   var syncBtnMatches = (controlsEl.innerHTML || "").match(/data-sync-step=/g) || [];
   if (dotCount > 1 && modeBtnMatches.length > 0 && syncBtnMatches.length < modeBtnMatches.length) {
-    throw new Error("Slide " + idx + " (" + sl.sim + ") has modeButtons without syncStep (3rd element in item tuple)! Every mode button on a multi-step slide must sync with state.step.");
+    __fail("Slide " + idx + " (" + sl.sim + ") has modeButtons without syncStep (3rd element in item tuple)! Every mode button on a multi-step slide must sync with state.step.");
   }
   var totalStepsToTest = Math.max(4, dotCount, stepCardCount);
   for (var s = 0; s <= totalStepsToTest; s++) {
@@ -275,10 +277,10 @@ for (var idx = 0; idx < slides.length; idx++) {
     else { if (s === 0 && fn.init) fn.init(st); fn.render(st); }
     var isNoSceneLayout = sl.html.indexOf('id="scene"') < 0 && sl.html.indexOf("id='scene'") < 0;
     if (!isNoSceneLayout && (!sceneEl.innerHTML || sceneEl.innerHTML.indexOf("<svg") < 0)) {
-      throw new Error("Slide " + idx + " (" + sl.sim + ") produced empty SVG at step " + s);
+      __fail("Slide " + idx + " (" + sl.sim + ") produced empty SVG at step " + s);
     }
     if (/\\<0/.test(sceneEl.innerHTML) || /\\<\\s+0/.test(sceneEl.innerHTML)) {
-      throw new Error("Slide " + idx + " (" + sl.sim + ") contains unescaped '<0' in SVG at step " + s + " (will corrupt DOM)!");
+      __fail("Slide " + idx + " (" + sl.sim + ") contains unescaped '<0' in SVG at step " + s + " (will corrupt DOM)!");
     }
     var polyRe = /<polygon[^>]*points=["']([^"']+)["'][^>]*>/g, pm;
     while ((pm = polyRe.exec(sceneEl.innerHTML)) !== null) {
@@ -295,21 +297,21 @@ for (var idx = 0; idx < slides.length; idx++) {
           var bw = Math.max.apply(null, xs) - Math.min.apply(null, xs);
           var bh = Math.max.apply(null, ys) - Math.min.apply(null, ys);
           if (bw > 28 || bh > 28) {
-            throw new Error("Slide " + idx + " (" + sl.sim + ") has a distorted arrowhead <polygon points='" + ptsStr + "'> (bbox " + bw.toFixed(1) + "x" + bh.toFixed(1) + "px > 28px)! Check c.sx/c.sy coordinates.");
+            __fail("Slide " + idx + " (" + sl.sim + ") has a distorted arrowhead <polygon points='" + ptsStr + "'> (bbox " + bw.toFixed(1) + "x" + bh.toFixed(1) + "px > 28px)! Check c.sx/c.sy coordinates.");
           }
         }
       }
     }
     if (!controlsEl.innerHTML || controlsEl.innerHTML.indexOf("step-ctrl-bar") < 0) {
-      throw new Error("Slide " + idx + " (" + sl.sim + ") missing stepBar at step " + s);
+      __fail("Slide " + idx + " (" + sl.sim + ") missing stepBar at step " + s);
     }
     if (s <= dotCount) {
       var rawStageStr = sceneEl.innerHTML || (extraMockEls["#layoutPptStage"] && extraMockEls["#layoutPptStage"].innerHTML) || "";
-      var svgStr = rawStageStr.replace(/<svg\s+class=["']ppt-arrow-svg["'][\s\S]*?<\/svg>/gi, "").replace(/<span\s+class=["']cw-cong-wrap["'][\s\S]*?<\/svg><\/span>/gi, "");
+      var svgStr = rawStageStr.replace(/<svg\\s+class=["']ppt-arrow-svg["'][\\s\\S]*?<\\/svg>/gi, "").replace(/<span\\s+class=["']cw-cong-wrap["'][\\s\\S]*?<\\/svg><\\/span>/gi, "");
       var isLayoutC = sl.html.indexOf("layout-c") >= 0;
       var svgOpenTags = svgStr.match(/<svg\\b/gi) || [];
       if (!isLayoutC && svgOpenTags.length > 1) {
-        throw new Error("Slide " + idx + " (" + sl.navTag + " step=" + s + ") FORBIDDEN NESTED <svg> DETECTED (" + svgOpenTags.length + " <svg> tags)! Nested <svg> inside .visual gets blown up to 100% width/height by CSS. Use pure SVG primitives (<path>, <polygon>, <line>, <rect>, <text>) instead.");
+        __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") FORBIDDEN NESTED <svg> DETECTED (" + svgOpenTags.length + " <svg> tags)! Nested <svg> inside .visual gets blown up to 100% width/height by CSS. Use pure SVG primitives (<path>, <polygon>, <line>, <rect>, <text>) instead.");
       }
       var tRe = /<text([^>]*)>([\\s\\S]*?)<\\/text>/g, tm, texts = [];
       while ((tm = tRe.exec(svgStr)) !== null) {
@@ -333,8 +335,8 @@ for (var idx = 0; idx < slides.length; idx++) {
         var fsize = sm ? parseFloat(sm[1]) : 14;
         var raw = tInner.replace(/<[^>]+>/g, "").replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/\\s+/g, " ").trim();
         if (!raw) continue;
-        if (/(?:[A-Za-z]{1,4}\s*=\s*|:\s*)\d+\/\d+(?:\([^)]+\))?|\(\s*\d+[A-Za-z0-9_+\-\s]*\)\/\d+|\b\d+\/\d+\s*\([A-Za-z0-9_+\-\s]+\)/.test(raw)) {
-          throw new Error("Slide " + idx + " (" + sl.navTag + " step=" + s + ") BARE SLASH FRACTION IN SVG TEXT: Found literal single-line slash equation '" + raw + "'. In dynamic courseware, all geometry/algebra fraction labels MUST be rendered using window.svgFoLabel() with standard 2D stacked .fraction HTML layout instead of raw single-line slashes (e.g. '4/3(4-x)')!");
+        if (/(?:[A-Za-z]{1,4}\\s*=\\s*|:\\s*)\\d+\\/\\d+(?:\\([^)]+\\))?|\\(\\s*\\d+[A-Za-z0-9_+\\-\\s]*\\)\\/\\d+|\\b\\d+\\/\\d+\\s*\\([A-Za-z0-9_+\\-\\s]+\\)/.test(raw)) {
+          __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") BARE SLASH FRACTION IN SVG TEXT: Found literal single-line slash equation '" + raw + "'. In dynamic courseware, all geometry/algebra fraction labels MUST be rendered using window.svgFoLabel() with standard 2D stacked .fraction HTML layout instead of raw single-line slashes (e.g. '4/3(4-x)')!");
         }
         var tw = 0;
         for (var ci = 0; ci < raw.length; ci++) {
@@ -350,7 +352,7 @@ for (var idx = 0; idx < slides.length; idx++) {
           var a = texts[ti], b = texts[tj];
           if (a.raw === b.raw && Math.abs(a.x1 - b.x1) < 1.5 && Math.abs(a.y1 - b.y1) < 1.5) continue;
           if (a.x1 < b.x2 - 4 && a.x2 > b.x1 + 4 && a.y1 < b.y2 - 2.5 && a.y2 > b.y1 + 2.5) {
-            throw new Error("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG TEXT-TEXT OVERLAP: '" + a.raw + "' overlaps '" + b.raw + "'!");
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG TEXT-TEXT OVERLAP: '" + a.raw + "' overlaps '" + b.raw + "'!");
           }
         }
       }
@@ -372,7 +374,7 @@ for (var idx = 0; idx < slides.length; idx++) {
           if (ox > 0 && oy > 0) {
             var inside = (t.x1 >= rx - 2 && t.x2 <= rx + rw + 2 && t.y1 >= ry - 2 && t.y2 <= ry + rh + 2);
             if (!inside || rm.index > t.pos) {
-              throw new Error("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG RECT-TEXT OCCLUSION: rect(" + Math.round(rx) + "," + Math.round(ry) + "," + Math.round(rw) + "x" + Math.round(rh) + ") occludes/clips text '" + t.raw + "'!");
+              __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG RECT-TEXT OCCLUSION: rect(" + Math.round(rx) + "," + Math.round(ry) + "," + Math.round(rw) + "x" + Math.round(rh) + ") occludes/clips text '" + t.raw + "'!");
             }
           }
         }
@@ -387,7 +389,7 @@ for (var idx = 0; idx < slides.length; idx++) {
         for (var te = 0; te < texts.length; te++) {
           var teItem = texts[te];
           if ((ecx - erx) < teItem.x2 && (ecx + erx) > teItem.x1 && (ecy - ery) < teItem.y2 && (ecy + ery) > teItem.y1) {
-            throw new Error("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG ELLIPSE-TEXT OVERLAP: ellipse(" + Math.round(ecx) + "," + Math.round(ecy) + ") overlaps text '" + teItem.raw + "'!");
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG ELLIPSE-TEXT OVERLAP: ellipse(" + Math.round(ecx) + "," + Math.round(ecy) + ") overlaps text '" + teItem.raw + "'!");
           }
         }
       }
@@ -395,7 +397,7 @@ for (var idx = 0; idx < slides.length; idx++) {
       while ((fom = foRe.exec(svgStr)) !== null) {
         var fAttrs = fom[1];
         if (/√/.test(fom[2])) {
-          throw new Error("Slide " + idx + " (" + sl.navTag + " step=" + s + ") BARE RADICAL '√' IN SVG foreignObject WITHOUT .sqrt VINCULUM: Use '<span class=\\"sqrt\\"><span class=\\"num\\">3</span></span>' instead of raw '√3'!");
+          __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") BARE RADICAL '√' IN SVG foreignObject WITHOUT .sqrt VINCULUM: Use '<span class=\\"sqrt\\"><span class=\\"num\\">3</span></span>' instead of raw '√3'!");
         }
         var fxm = fAttrs.match(/\\bx=["']([^"']+)["']/), fym = fAttrs.match(/\\by=["']([^"']+)["']/);
         var fwm = fAttrs.match(/\\bwidth=["']([^"']+)["']/), fhm = fAttrs.match(/\\bheight=["']([^"']+)["']/);
@@ -409,13 +411,13 @@ for (var idx = 0; idx < slides.length; idx++) {
         for (var ft = 0; ft < texts.length; ft++) {
           var tt = texts[ft];
           if (fo.x1 < tt.x2 - 2 && fo.x2 > tt.x1 + 2 && fo.y1 < tt.y2 - 2 && fo.y2 > tt.y1 + 2) {
-            throw new Error("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG FOREIGNOBJECT-TEXT OVERLAP: foreignObject('" + fo.raw + "') overlaps text '" + tt.raw + "'!");
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG FOREIGNOBJECT-TEXT OVERLAP: foreignObject('" + fo.raw + "') overlaps text '" + tt.raw + "'!");
           }
         }
         for (var fj = fi + 1; fj < fos.length; fj++) {
           var fo2 = fos[fj];
           if (fo.x1 < fo2.x2 - 2 && fo.x2 > fo2.x1 + 2 && fo.y1 < fo2.y2 - 2 && fo.y2 > fo2.y1 + 2) {
-            throw new Error("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG FOREIGNOBJECT-FOREIGNOBJECT OVERLAP: '" + fo.raw + "' overlaps '" + fo2.raw + "'!");
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG FOREIGNOBJECT-FOREIGNOBJECT OVERLAP: '" + fo.raw + "' overlaps '" + fo2.raw + "'!");
           }
         }
       }
@@ -443,13 +445,14 @@ for (var idx = 0; idx < slides.length; idx++) {
     if (typeof fn === "function") fn(st, false); else fn.render(st);
     var curModeHtml = sceneEl.innerHTML || (extraMockEls["#layoutPptStage"] && extraMockEls["#layoutPptStage"].innerHTML) || "";
     if (curModeHtml !== modeScenes[firstItem.val]) {
-      throw new Error("Slide " + idx + " (" + sl.navTag + ") MODE BUTTON ROUND-TRIP STUCK: Clicking mode '" + firstItem.val + "' after mode '" + modeItems[modeItems.length - 1].val + "' failed to restore scene SVG!");
+      __fail("Slide " + idx + " (" + sl.navTag + ") MODE BUTTON ROUND-TRIP STUCK: Clicking mode '" + firstItem.val + "' after mode '" + modeItems[modeItems.length - 1].val + "' failed to restore scene SVG!");
     }
     if (modeItems.length >= 2 && modeScenes[modeItems[0].val] === modeScenes[modeItems[1].val]) {
-      throw new Error("Slide " + idx + " (" + sl.navTag + ") MODE BUTTON NO-OP: Mode '" + modeItems[0].val + "' and Mode '" + modeItems[1].val + "' produced identical SVG (check string vs number comparison in renderScene)!");
+      __fail("Slide " + idx + " (" + sl.navTag + ") MODE BUTTON NO-OP: Mode '" + modeItems[0].val + "' and Mode '" + modeItems[1].val + "' produced identical SVG (check string vs number comparison in renderScene)!");
     }
   }
 }
+if (__errors.length) throw new Error("\\n" + __errors.length + " 项问题（全部列出，请一次修完）：\\n- " + __errors.join("\\n- "));
 return "Runtime, 1-to-1 Step Consistency & Zero-Occlusion SVG audit passed (" + slides.length + " slides verified across all steps)";
 })();
 """
@@ -459,7 +462,9 @@ return "Runtime, 1-to-1 Step Consistency & Zero-Occlusion SVG audit passed (" + 
         rres = run_js_check(rpath, is_syntax_only=False)
         os.unlink(rpath)
         if rres.returncode != 0:
-            raise RuntimeError(f"Runtime simulation check failed: {rres.stderr}")
+            m = re.search(r"Error: ([\s\S]*?)(?:\n\s+at |\Z)", rres.stderr)
+            print("[FAIL] 编译期审查未通过：" + (m.group(1).strip() if m else rres.stderr), file=sys.stderr)
+            sys.exit(1)
         print(f"[OK] {rres.stdout.strip()}")
 
 if __name__ == "__main__":

@@ -72,6 +72,9 @@ function eyebrowBar(s){
   return `<div class="eyebrow"><div class="eyebrow-pills">${pillsHTML}</div></div>`;
 }
 let index=0,simState={},raf=0,playing=false,currentSimType=null;
+// 顶层 let/const 不会挂到 window：画板等前置代码必须经此读取当前页、步骤与参数
+window.cwRuntime={get index(){return index},get simState(){return simState},get slides(){return slides},get currentSlide(){return slides[index]}};
+const slideStepMemory=new Map();
 const $=s=>document.querySelector(s);
 const fmt=(v,n=2)=>Number(v).toFixed(n);
 function slider(key,label,min,max,value,step=1,unit=''){
@@ -294,9 +297,36 @@ window.advanceSimStep = function(targetStep) {
   bindSimControls(currentSimType);
 };
 
+// 回填答案的字母变量自动转 Times 斜体，与正文 <i class="m"> 一致；数字后的单位、函数名、判定缩写、单独的选项字母保持正体
+window.cwItalicizeVars = function(html) {
+  const plain = String(html).replace(/<[^>]+>/g, '').trim();
+  if (/^[A-D]$/.test(plain)) return html;
+  const upright = /^(sin|cos|tan|cot|log|ln|lg|Rt|SAS|ASA|AAS|SSS|HL|max|min)$/;
+  const units = /^(m|cm|mm|km|dm|s|h|min|g|kg|t|L|mL|N|W|kW|kWh|Pa|kPa|V|A)$/;
+  const stack = [];   // 每层标签是否已是斜体
+  let tail = '';
+  return String(html).split(/(<[^>]+>)/).map(part => {
+    if (part.startsWith('<')) {
+      if (/^<\//.test(part)) stack.pop();
+      else if (!/^<(br|img|hr)\b|\/>$/i.test(part)) stack.push(/^<(i|var|em)\b/i.test(part) || /class=["'](?:[^"']*\s)?m(?:\s[^"']*)?["']/.test(part));
+      return part;
+    }
+    const prevTail = tail;
+    if (part.trim()) tail = part.replace(/\s+$/, '').slice(-1);
+    if (stack.includes(true)) return part;
+    return part.replace(/&#?[A-Za-z0-9]+;|[A-Za-z]+/g, (tk, off, str) => {
+      if (tk.charAt(0) === '&' || upright.test(tk)) return tk;
+      const before = (prevTail + str.slice(0, off)).replace(/\s+$/, '').slice(-1), after = str.slice(off + tk.length).charAt(0);
+      if (units.test(tk) && /[0-9²³)]/.test(before) && !/[A-Za-z0-9(=+\-−<>≤≥]/.test(after)) return tk;
+      return `<i class="m">${tk}</i>`;
+    });
+  }).join('');
+};
+
 // 同步右侧笔记步骤、题干填空与结论框（严格限定在 #content 内，避免翻页动画残留节点干扰）
 function syncSlideProgression(state) {
   const root = activeRoot();
+  if (typeof slides !== 'undefined' && slides[index] && state === simState) slideStepMemory.set(slides[index]._inkKey, Number(state.step || 0));
   let highestManual = 0;
   if (state && state.manualNotes) {
     Object.keys(state.manualNotes).forEach(k => {
@@ -318,7 +348,8 @@ function syncSlideProgression(state) {
   // 1. 同步题干中的 .screen-blank 填空与选择题括号答案
   if (!window.formatBlankAnsHtml) {
     window.formatBlankAnsHtml = function(raw) {
-      return String(raw || '').replace(/<(?!\/?(?:span|i|b|sub|sup|u|br|strong|em)\b[^>]*>)/gi, '&lt;');
+      const safe = String(raw || '').replace(/<(?!\/?(?:span|i|b|sub|sup|u|br|strong|em|var)\b[^>]*>)/gi, '&lt;');
+      return window.cwItalicizeVars ? window.cwItalicizeVars(safe) : safe;
     };
   }
   const allBlanks = root.querySelectorAll('.screen-stem .screen-blank[data-ans]');
@@ -814,6 +845,11 @@ function initSim(type){
   const fn = ALL_SIMS[type];
   if (!fn) return;
   runSimFn(fn, simState, true);
+  const remembered = slides[index] ? slideStepMemory.get(slides[index]._inkKey) : 0;
+  if (remembered > 0) {
+    simState.step = remembered;
+    runSimFn(fn, simState, false);
+  }
   syncSlideProgression(simState);
   bindSimControls(type);
 }
@@ -1054,6 +1090,7 @@ function setupScreen(){
       mIdx = (mIdx + 1) % modes.length;
       document.body.dataset.fontScale = modes[mIdx][0];
       fsBtn.textContent = modes[mIdx][1];
+      if (typeof window.cwFitPptLines === 'function') window.cwFitPptLines(activeRoot());
     };
   }
   if (window.InkAnnotationLayer && window.InkAnnotationLayer.setupCoursewareToolbar) {
@@ -1147,7 +1184,7 @@ $('#fullStemAllClue')?.addEventListener('click',()=>{
 $('#fullStemResetClue')?.addEventListener('click',()=>{
   $('#fullStemBody')?.querySelectorAll('.clue').forEach(c=>toggleClueEl(c,false));
 });
-function render(){closeFullStemModal(true);cancelAnimationFrame(raf);playing=false;const s=slides[index];const courseFormatted=formatCourseTitleHTML(window.COURSEWARE_TITLE||COURSE_RAW_TITLE);$('#content').innerHTML=`<section class="slide ${s.cover?'cover':''}">${flowbar(s)}${s.cover?'':`<div class="slide-head-bar"><h2>${s.title}</h2>${eyebrowBar(s)}</div>`}<div class="slide-body">${s.html}</div><div class="subfoot"><span>${courseFormatted} · ${getPhasePair(s)[0]}</span><span>${String(index+1).padStart(2,'0')} / ${slides.length}</span></div></section>`;$('#pageCount').textContent=`${index+1} / ${slides.length}`;$('#slideTitle').innerHTML=`${getPhasePair(s)[0]} · ${s.title}`;$('#prev').disabled=(findNextVisibleIndex(index-1,-1)<0);$('#next').disabled=(findNextVisibleIndex(index+1,1)<0);$('#progress').style.width=((index+1)/slides.length*100)+'%';document.querySelectorAll('[data-chapter]').forEach(b=>b.classList.toggle('active',+b.dataset.chapter===s.lesson));if(s.sim)initSim(s.sim);else normalizeSvgMathInRoot(activeRoot());setupScreen();fitContent();restoreInk();$('#viewport').scrollTop=0;location.hash='slide-'+(index+1);}
+function render(){closeFullStemModal(true);document.body.classList.remove('board-blank-mode');cancelAnimationFrame(raf);playing=false;const s=slides[index];const courseFormatted=formatCourseTitleHTML(window.COURSEWARE_TITLE||COURSE_RAW_TITLE);$('#content').innerHTML=`<section class="slide ${s.cover?'cover':''}">${flowbar(s)}${s.cover?'':`<div class="slide-head-bar"><h2>${s.title}</h2>${eyebrowBar(s)}</div>`}<div class="slide-body">${s.html}</div><div class="subfoot"><span>${courseFormatted} · ${getPhasePair(s)[0]}</span><span>${String(index+1).padStart(2,'0')} / ${slides.length}</span></div></section>`;$('#pageCount').textContent=`${index+1} / ${slides.length}`;$('#slideTitle').innerHTML=`${getPhasePair(s)[0]} · ${s.title}`;$('#prev').disabled=(findNextVisibleIndex(index-1,-1)<0);$('#next').disabled=(findNextVisibleIndex(index+1,1)<0);$('#progress').style.width=((index+1)/slides.length*100)+'%';document.querySelectorAll('[data-chapter]').forEach(b=>b.classList.toggle('active',+b.dataset.chapter===s.lesson));if(s.sim)initSim(s.sim);else normalizeSvgMathInRoot(activeRoot());setupScreen();fitContent();restoreInk();$('#viewport').scrollTop=0;try{history.replaceState(null,'','#slide-'+(index+1))}catch(e){location.hash='slide-'+(index+1)}}
 function fitContent(){const b=$('.slide-body');if(b)b.style.transform='none';}
 
 function go(n){transitionNavigate(n)}
@@ -1253,12 +1290,14 @@ function exportCurrentSlidePng(){
    const a=document.createElement('a');a.href=url;a.download=fname;
    document.body.appendChild(a);a.click();a.remove();
    toast('已导出 PNG：'+fname);
-  }catch(err){toast('导出失败：请检查浏览器下载权限');}
+   return true;
+  }catch(err){return false;}
  };
  const fallbackInkOnly=()=>{
-  octx.fillStyle='#ffffff';octx.fillRect(0,0,out.width,out.height);
-  octx.drawImage(canvas,0,0,out.width,out.height);
-  triggerDownload();
+  const ink=document.createElement('canvas');ink.width=INK_STAGE_W;ink.height=INK_STAGE_H;
+  const ictx=ink.getContext('2d');ictx.fillStyle='#ffffff';ictx.fillRect(0,0,ink.width,ink.height);ictx.drawImage(canvas,0,0,ink.width,ink.height);
+  try{const a=document.createElement('a');a.href=ink.toDataURL('image/png');a.download=fname;document.body.appendChild(a);a.click();a.remove();toast('当前浏览器不支持整页导出，已只导出批注笔迹');}
+  catch(e){toast('导出失败：请改用系统截图');}
  };
  try{
   const styles=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
@@ -1267,17 +1306,15 @@ function exportCurrentSlidePng(){
   clone.style.position='relative';clone.style.inset='0';
   const ser=new XMLSerializer();
   const xhtml=ser.serializeToString(clone);
-  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${INK_STAGE_W}" height="${INK_STAGE_H}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style>${styles.replace(/<\/style/gi,'&lt;/style')}</style>${xhtml}</div></foreignObject></svg>`;
-  const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});
-  const url=URL.createObjectURL(blob);
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${INK_STAGE_W}" height="${INK_STAGE_H}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml"><style><![CDATA[${styles.replace(/\]\]>/g,'] ]>')}]]></style>${xhtml}</div></foreignObject></svg>`;
+  const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   const img=new Image();
   img.onload=()=>{
    try{octx.drawImage(img,0,0,out.width,out.height);}catch(e){}
-   URL.revokeObjectURL(url);
    octx.drawImage(canvas,0,0,out.width,out.height);
-   triggerDownload();
+   if(!triggerDownload())fallbackInkOnly();
   };
-  img.onerror=()=>{URL.revokeObjectURL(url);fallbackInkOnly();};
+  img.onerror=()=>fallbackInkOnly();
   img.src=url;
  }catch(e){fallbackInkOnly();}
 }
@@ -1523,19 +1560,20 @@ $('#remote').onclick=()=>{learningAction=null;showRemoteBindings();$('#remoteSta
 $('#remoteClose').onclick=()=>$('#remoteDialog').close();$('#remoteDialog').addEventListener('close',()=>learningAction=null);
 $('#remoteRows').onclick=e=>{const b=e.target.closest('[data-learn]');if(!b)return;learningAction=b.dataset.learn;showRemoteBindings();$('#remoteStatus').textContent=`请按一次要用于“${remoteActions[learningAction]}”的翻页笔按键。按 Esc 取消。`};
 $('#remoteReset').onclick=()=>{remoteBindings={};learningAction=null;remoteSave();showRemoteBindings();$('#remoteStatus').textContent='已恢复默认：Page Up / Page Down 翻页，C 清空本页批注，F 或 F5 切换全屏。'};
+// 翻页笔 / 方向键 / PageDown：本页还有未揭示的步骤时先逐步揭示，到末步再翻页；回退对称
+function stepWithinSlide(dir){
+  const root = activeRoot();
+  const barEl = root && root.querySelector('.step-ctrl-bar');
+  if (!barEl || !currentSimType || !ALL_SIMS[currentSimType]) return false;
+  const maxStep = Number(barEl.dataset.maxStep || 3);
+  const curStep = Number(simState.step || 0);
+  const btn = root.querySelector(`#controls [data-action="${dir > 0 ? 'nextStep' : 'prevStep'}"]`);
+  if (dir > 0 && curStep < maxStep) { if (btn) btn.click(); else window.advanceSimStep(curStep + 1); return true; }
+  if (dir < 0 && curStep > 0) { if (btn) btn.click(); else { simState.step = curStep - 1; simState.manualOverrides = {}; runSimFn(ALL_SIMS[currentSimType], simState, false); syncSlideProgression(simState); bindSimControls(currentSimType); } return true; }
+  return false;
+}
 function runRemoteAction(action, key){
-  if (action === 'next' && (key === 'Space' || key === 'Enter')) {
-    const root = activeRoot();
-    const barEl = root && root.querySelector('.step-ctrl-bar');
-    if (barEl && currentSimType && ALL_SIMS[currentSimType]) {
-      const maxStep = Number(barEl.dataset.maxStep || 3);
-      const curStep = Number(simState.step || 0);
-      if (curStep < maxStep) {
-        window.advanceSimStep(curStep + 1);
-        return;
-      }
-    }
-  }
+  if ((action === 'next' || action === 'prev') && !window._pptFullBoardState?.open && stepWithinSlide(action === 'next' ? 1 : -1)) return;
   if(action==='prev')stepSlide(-1);
   if(action==='next')stepSlide(1);
   if(action==='clear'){const hasInk=inkPage().strokes.length>0;clearPen();toast(hasInk?'已清空本页批注，可在批注工具中撤销':'本页没有批注')}
@@ -1663,5 +1701,12 @@ initFloatingInk();
 
 
 loadInkFromStorage();
+if(inkPages.size){
+ const bar=document.createElement('div');bar.id='inkRestoreBar';bar.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;padding:10px 16px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.18);font:600 16px/1.4 "Microsoft YaHei",sans-serif;color:#1e293b';bar.setAttribute('role','alertdialog');
+ bar.innerHTML=`<span>检测到上次留下的批注（${inkPages.size} 页）</span><button type="button" data-ink-restore="keep">保留</button><button type="button" data-ink-restore="clear">清空，开始新课</button>`;
+ document.body.append(bar);
+ bar.addEventListener('click',e=>{const b=e.target.closest('[data-ink-restore]');if(!b)return;if(b.dataset.inkRestore==='clear'){inkPages.clear();saveInkToStorage();restoreInk();}bar.remove();});
+ setTimeout(()=>bar.isConnected&&bar.remove(),15000);
+}
 const hash=location.hash.match(/slide-(\d+)(?:-act-(m\d+))?(?:-step-(\d+))?(?:-b-(\d+))?(-pen)?(-pal)?(-hl)?(-shp)?(-toc)?/);if(hash)index=Math.max(0,Math.min(slides.length-1,+hash[1]-1));else if(isSlideHidden(index)){const firstVis=findNextVisibleIndex(0,1);if(firstVis>=0)index=firstVis;}render();size();if(hash&&hash[2]){simState.action=hash[2];runSimFn(ALL_SIMS[currentSimType],simState,false);syncSlideProgression(simState);bindSimControls(currentSimType);}if(hash&&hash[3])window.advanceSimStep(+hash[3]);if(hash&&hash[4])window.unlockSingleBlock(+hash[4]);if(hash&&hash[5])setPenMode(true);if(hash&&hash[8]){document.querySelector('[data-ink-tool="shape"]')?.click();inkPage().strokes.push({tool:'shape',shapeType:'axes',color:'#384d8f',size:3,dashed:false,points:[{x:580,y:460,w:3},{x:820,y:670,w:3}]},{tool:'shape',shapeType:'rttriangle',color:'#d94040',size:3.2,dashed:false,points:[{x:380,y:510,w:3.2},{x:530,y:660,w:3.2}]});rebuildInk();window.syncSubMenuDock?.();}else if(hash&&hash[7]){document.querySelector('[data-ink-tool="highlight"]')?.click();}else if(hash&&hash[6]){document.getElementById('inkSubMenu')?.classList.add('palette-open');window.syncSubMenuDock?.();}if(hash&&hash[9]){document.getElementById('toc')?.click();}
 </script></body></html>
