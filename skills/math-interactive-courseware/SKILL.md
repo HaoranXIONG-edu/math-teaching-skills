@@ -41,16 +41,16 @@ description: Use this skill whenever the user asks to optimize a middle/high sch
 
 ## 二、自适应版式选型与课堂 PPT 直排规范（详参 [LAYOUTS.md](./LAYOUTS.md)）
 
-1. **全面废除旧版 `.step` 蓝边编号卡片与外框套娃**：
-   - 所有情境引入、问题探究、定理证明、例题解答、选择题解析与分层训练，一律使用 **`layout: 'layout-ppt'`** 搭配 `window.pptExampleLayout`、`window.pptInferDiagram` 或 `window.pptThreeColTable`；
+1. **全面废除旧版 `.step` 蓝边编号卡片与 `layout-f` 套框概念卡**：
+   - 所有情境引入、问题探究、概念归纳、定理证明、例题解答、选择题解析与分层训练，一律使用 **`layout: 'layout-ppt'`** 搭配 `window.pptExampleLayout`、`window.pptInferDiagram` 或 `window.pptThreeColTable`；
+   - **严禁使用 `layout-f` 带“点击展开此要点”的套框卡片**（既浪费版面、又剧透关键词且造成“展开卡片后再点填空”的双重点击）；概念归纳直接将带 `<span class="screen-blank">` 的完整定义句放进 `stem` 原位回填，左侧 `layout-ppt` 直排板书解析、右侧大图同步高亮；
    - 底层 `shell_prefix.html` 已自动将旧版 `layout-a`～`layout-e` 映射到 `layout-ppt`，全卷严禁出现 `.step` 或 `.prob-step-card`。
 2. **PPT 板书视觉规范**：
    - **左文右图直排**：左侧解答/证明使用 **`29px` 加粗红字（`#c81e1e`，`line-height: 1.66`）**，顶部对齐紧贴题干下方起笔，点按空白处或按空格键逐行浮现；
    - **“因为、所以”各占一行**：所有几何证明与推理计算步骤中，**`∵`（因为）与 `∴`（所以）必须分占独立行**（使用 `<br>` 换行或拆分为独立 `steps` 条目，严禁将 `∵ ..., ∴ ...` 挤在同一行），保持卷面证明格式清晰易读；
    - **紧凑胶囊控制栏**：`#controls` 收纳于右上角悬浮胶囊（必须保持 `top: 0`、`overflow: visible`，严禁负偏移遮挡）；滑块与双解切换按钮（`modeButtons` 须带第 3 参 `syncStep`）同行胶囊化排布；
    - **大图直观呈现**：右侧几何/函数图放大至 `460–510px` 宽，顶点字母 `18px`，无多余外框。
-3. **专用高阶版式（`F–J`）**：
-   - `layout-f`：知识归纳与流程对照（左流程要领 ↔ 右同步演算，或 PPT 主题知识卡）；
+3. **专用高阶版式（`G–J`）**：
    - `layout-g`：多解法对比 / 正误辨析（2/3 列卡片 + 点评 + 末步 `summary`）；
    - `layout-h`：教研级交互对比表格（`headers` + `cells` + `summary`）；
    - `layout-i`：全屏交互式思维导图 / 课堂小结（`window.renderMindMapScene`）；
