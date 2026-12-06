@@ -1,0 +1,1 @@
+../../../_math_shared/word/group_images_and_captions.py

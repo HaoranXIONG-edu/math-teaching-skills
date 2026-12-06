@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.DS_Store
+*.tmp
+.venv/
+_math_shared/_archive_seewo/
+_math_shared/assets/SongtiRegular.ttf
