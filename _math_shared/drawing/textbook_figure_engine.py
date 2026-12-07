@@ -506,6 +506,31 @@ class TextbookFigure:
         px, py = self.to_pt(P)
         w, h, _ = self._measure_math_text(text, font_pt)
 
+        if preferred_deg is None:
+            ray_angles = []
+            for x1, y1, x2, y2 in self.obstacle_segments:
+                d1 = math.hypot(px - x1, py - y1)
+                d2 = math.hypot(px - x2, py - y2)
+                d_line = self._pt_to_seg_dist(px, py, x1, y1, x2, y2)
+                if d1 < 3.0:
+                    ray_angles.append(math.degrees(math.atan2(-(y2 - y1), x2 - x1)) % 360.0)
+                elif d2 < 3.0:
+                    ray_angles.append(math.degrees(math.atan2(-(y1 - y2), x1 - x2)) % 360.0)
+                elif d_line < 3.0:
+                    a1 = math.degrees(math.atan2(-(y2 - y1), x2 - x1)) % 360.0
+                    ray_angles.extend([a1, (a1 + 180.0) % 360.0])
+            if len(ray_angles) >= 2:
+                ray_angles.sort()
+                max_gap, best_mid = -1.0, 90.0
+                for idx_a, a in enumerate(ray_angles):
+                    b = ray_angles[idx_a + 1] if idx_a + 1 < len(ray_angles) else ray_angles[0] + 360.0
+                    gap = b - a
+                    if gap > max_gap:
+                        max_gap, best_mid = gap, (a + gap / 2.0) % 360.0
+                preferred_deg = best_mid
+            elif len(ray_angles) == 1:
+                preferred_deg = (ray_angles[0] + 180.0) % 360.0
+
         if preferred_deg is not None:
             angles = [preferred_deg] + [preferred_deg + s * d for d in range(10, 181, 10) for s in (1, -1)]
         else:

@@ -4737,6 +4737,68 @@ footer #exportPng:hover {
   accent-color: #2563eb;
   cursor: pointer;
 }
+.ppt-fb-controls {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 6px 22px;
+  background: rgba(248, 250, 252, 0.96);
+  border-bottom: 1px solid #e2e8f0;
+}
+.ppt-fb-controls[hidden] {
+  display: none !important;
+}
+.ppt-fb-controls .control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+}
+.ppt-fb-controls .control label {
+  white-space: nowrap;
+}
+.ppt-fb-controls .control input[type="range"] {
+  width: 160px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+.ppt-fb-controls .control output {
+  min-width: 44px;
+  text-align: right;
+  color: #2563eb;
+  font-variant-numeric: tabular-nums;
+}
+.ppt-fb-controls .actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ppt-fb-controls .actions button,
+.ppt-fb-controls select {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ppt-fb-controls .actions button.active-act {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
 #pptFbViewport {
   flex: 1;
   position: relative;
@@ -4796,7 +4858,7 @@ footer #exportPng:hover {
 .clue:hover{background:#eff6ff;}
 .clue.active{background:#fef08a;border-bottom:2.5px solid #d97706;padding:1px 4px;}
 .clue-badge{display:inline-flex;align-items:center;margin:0 4px;padding:1px 9px;border-radius:999px;background:#ea580c;color:#ffffff;font-size:17px;font-weight:700;font-family:'Microsoft YaHei',sans-serif;vertical-align:middle;line-height:1.35;box-shadow:0 2px 5px rgba(234,88,12,.22);}
-</style></head><body><header><strong>2.2.2 反比例函数的图象（2）</strong><button id="toc">课程目录</button></header><main id="viewport"><div id="stage"><div id="content"></div><div id="pptFullBoard" aria-label="题目图形全屏画板"><div class="ppt-fb-bar"><div class="ppt-fb-title"><span>📐 图形全屏画板</span><span class="ppt-fb-hint">真矢量缩放 · 独立分步标注 · 通用批注 1:1 同步</span></div><div class="ppt-fb-tools"><div class="ppt-fb-step-group" id="pptFbStepGroup"><button type="button" id="pptFbStep0" title="仅显示原图">原图</button><button type="button" id="pptFbStepPrev" title="上一步标注">◀</button><span class="ppt-fb-step-val" id="pptFbStepVal">标注 0/0</span><button type="button" id="pptFbStepNext" title="下一步标注">▶</button><button type="button" id="pptFbStepMax" title="显示全部标注">全显</button></div><button type="button" id="pptFbZoomOut" title="缩小">－</button><label class="ppt-fb-scale-wrap"><span>大小</span><input type="range" id="pptFbScale" min="50" max="320" step="5" value="115"><span id="pptFbScaleVal">115%</span></label><button type="button" id="pptFbZoomIn" title="放大">＋</button><button type="button" id="pptFbReset" title="复位位置与大小">↺ 复位</button><button type="button" id="pptFbClose" class="fb-close" title="退出全屏画板 (ESC)">✕ 退出画板</button></div></div><div id="pptFbViewport"><div id="pptFbContent"></div></div></div><div id="fullStemOverlay" aria-label="完整原题审题浮层" hidden><div class="full-stem-card"><div class="full-stem-bar"><div class="full-stem-title"><span>📄 完整原题 · 审题与条件提取</span><span class="full-stem-hint">点击虚线关键条件可荧光高亮并显示数学翻译 · 支持底栏 ✏️ 批注</span></div><div class="full-stem-tools"><button type="button" id="fullStemNextClue">✨ 逐条高亮</button><button type="button" id="fullStemAllClue">👁 全显标注</button><button type="button" id="fullStemResetClue">↺ 重置</button><button type="button" id="fullStemClose" class="fs-close">✕ 返回板书</button></div></div><div class="full-stem-body" id="fullStemBody"></div></div></div><canvas id="penLayer" width="1600" height="900" aria-label="课堂批注画布"></canvas></div></main><div class="progress"><i id="progress"></i></div><footer><button id="prev">← 上一页</button><span id="pageCount"></span><button id="next">下一页 →</button><button id="fontScaleBtn" class="font-scale-btn" type="button" title="切换教室大屏字号档位">🔍 字号：大屏标准</button><span id="slideTitle"></span><span class="keyhint">→/空格 下一步 · ← 上一步 · F 全屏 · M 目录</span><button id="addWhiteboard" type="button" title="在当前页后插入一张临时白板页">＋ 临时白板</button><button id="pen">批注</button><button id="clearPen">清除批注</button><button id="exportPng" type="button" title="导出当前页（含批注）为 PNG 图片">导出PNG</button><button id="effects">翻页特效</button><button id="remote">翻页笔</button><button id="fullscreen">全屏</button></footer><section id="inkToolbar" aria-label="课堂批注工具" hidden><div class="ink-group"><button data-ink-tool="pen" title="随速度或触控笔压力变化">钢笔</button><button data-ink-tool="marker">签字笔</button><button data-ink-tool="highlight">荧光笔</button><button data-ink-tool="eraser">橡皮擦</button></div><span class="ink-divider"></span><div class="ink-group ink-palette"><button type="button" class="ink-swatch" data-ink-color="#d94040" style="--swatch:#d94040" aria-label="红色" title="红色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#384d8f" style="--swatch:#384d8f" aria-label="靛蓝" title="靛蓝" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#118575" style="--swatch:#118575" aria-label="绿色" title="绿色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#252b37" style="--swatch:#252b37" aria-label="黑色" title="黑色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#e29a19" style="--swatch:#e29a19" aria-label="橙色" title="橙色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#9652ae" style="--swatch:#9652ae" aria-label="紫色" title="紫色" aria-pressed="false"></button><input type="color" id="inkCustomColor" value="#d94040" aria-label="自选笔迹颜色" title="自选颜色"></div><span class="ink-divider"></span><label>粗细<input id="inkSize" type="range" min="2" max="12" step="1" value="5" aria-label="笔迹粗细"><output id="inkSizeValue">5</output></label><div class="ink-group"><button id="inkUndo" title="撤销 Ctrl+Z">撤销</button><button id="inkRedo" title="重做 Ctrl+Shift+Z">重做</button><button id="inkClear">清空本页</button><button id="inkClose">完成</button></div><div id="inkMode" aria-live="polite"></div></section><dialog id="transitionDialog" aria-label="翻页特效设置"><button id="transitionClose">关闭 ×</button><h3>翻页特效</h3><p>选择课堂的翻页方式。主题联动会在进入新教学环节时，用光束揭开下一页。</p><div id="transitionChoices"></div><div class="transition-options"><label>动画节奏<select id="transitionSpeed" aria-label="动画节奏"><option value="420">利落 · 0.42 秒</option><option value="650">标准 · 0.65 秒</option><option value="900">舒展 · 0.9 秒</option></select></label><button id="transitionPreview">预览当前效果</button></div><p id="transitionMotionNote" hidden>系统已设置减少动态效果，课件会直接翻页。</p></dialog><dialog id="remoteDialog" aria-label="翻页笔按键设置"><button id="remoteClose">关闭 ×</button><h3>翻页笔联动</h3><p>连接翻页笔的接收器或蓝牙，让浏览器中的课件保持当前活动窗口。常见的上一页、下一页键可直接使用。</p><div id="remoteRows"></div><p id="remoteStatus" role="status"></p><button id="remoteReset">恢复默认按键</button><p class="remote-note">清空只影响当前页批注，可以撤销。也可用键盘 C 清空、F 或 F5 切换全屏。<br>绑定需要按键向浏览器发送键盘信号；仅控制硬件的激光开关不能绑定。</p></dialog><dialog id="tocDialog"><button id="closeToc">关闭 ×</button><h3>课程目录</h3><p style="font-size:15px;margin-bottom:20px">按学案问题顺序编排 · 点击跳转，可隐藏无需讲解的页面</p><div id="tocList"></div></dialog><dialog id="imageDialog" aria-label="图片放大查看"><button id="closeImage">关闭 ×</button><img id="largeImage" alt="放大图片"></dialog><div id="toast" role="status"></div><script>
+</style></head><body><header><strong>2.2.2 反比例函数的图象（2）</strong><button id="toc">课程目录</button></header><main id="viewport"><div id="stage"><div id="content"></div><div id="pptFullBoard" aria-label="题目图形全屏画板"><div class="ppt-fb-bar"><div class="ppt-fb-title"><span>📐 图形全屏画板</span><span class="ppt-fb-hint">真矢量缩放 · 独立分步标注 · 通用批注 1:1 同步</span></div><div class="ppt-fb-tools"><div class="ppt-fb-step-group" id="pptFbStepGroup"><button type="button" id="pptFbStep0" title="仅显示原图">原图</button><button type="button" id="pptFbStepPrev" title="上一步标注">◀</button><span class="ppt-fb-step-val" id="pptFbStepVal">标注 0/0</span><button type="button" id="pptFbStepNext" title="下一步标注">▶</button><button type="button" id="pptFbStepMax" title="显示全部标注">全显</button></div><button type="button" id="pptFbZoomOut" title="缩小">－</button><label class="ppt-fb-scale-wrap"><span>大小</span><input type="range" id="pptFbScale" min="50" max="320" step="5" value="115"><span id="pptFbScaleVal">115%</span></label><button type="button" id="pptFbZoomIn" title="放大">＋</button><button type="button" id="pptFbReset" title="复位位置与大小">↺ 复位</button><button type="button" id="pptFbClose" class="fb-close" title="退出全屏画板 (ESC)">✕ 退出画板</button></div></div><div id="pptFbControls" class="ppt-fb-controls" hidden></div><div id="pptFbViewport"><div id="pptFbContent"></div></div></div><div id="fullStemOverlay" aria-label="完整原题审题浮层" hidden><div class="full-stem-card"><div class="full-stem-bar"><div class="full-stem-title"><span>📄 完整原题 · 审题与条件提取</span><span class="full-stem-hint">点击虚线关键条件可荧光高亮并显示数学翻译 · 支持底栏 ✏️ 批注</span></div><div class="full-stem-tools"><button type="button" id="fullStemNextClue">✨ 逐条高亮</button><button type="button" id="fullStemAllClue">👁 全显标注</button><button type="button" id="fullStemResetClue">↺ 重置</button><button type="button" id="fullStemClose" class="fs-close">✕ 返回板书</button></div></div><div class="full-stem-body" id="fullStemBody"></div></div></div><canvas id="penLayer" width="1600" height="900" aria-label="课堂批注画布"></canvas></div></main><div class="progress"><i id="progress"></i></div><footer><button id="prev">← 上一页</button><span id="pageCount"></span><button id="next">下一页 →</button><button id="fontScaleBtn" class="font-scale-btn" type="button" title="切换教室大屏字号档位">🔍 字号：大屏标准</button><span id="slideTitle"></span><span class="keyhint">→/空格 下一步 · ← 上一步 · F 全屏 · M 目录</span><button id="addWhiteboard" type="button" title="在当前页后插入一张临时白板页">＋ 临时白板</button><button id="pen">批注</button><button id="clearPen">清除批注</button><button id="exportPng" type="button" title="导出当前页（含批注）为 PNG 图片">导出PNG</button><button id="effects">翻页特效</button><button id="remote">翻页笔</button><button id="fullscreen">全屏</button></footer><section id="inkToolbar" aria-label="课堂批注工具" hidden><div class="ink-group"><button data-ink-tool="pen" title="随速度或触控笔压力变化">钢笔</button><button data-ink-tool="marker">签字笔</button><button data-ink-tool="highlight">荧光笔</button><button data-ink-tool="eraser">橡皮擦</button></div><span class="ink-divider"></span><div class="ink-group ink-palette"><button type="button" class="ink-swatch" data-ink-color="#d94040" style="--swatch:#d94040" aria-label="红色" title="红色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#384d8f" style="--swatch:#384d8f" aria-label="靛蓝" title="靛蓝" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#118575" style="--swatch:#118575" aria-label="绿色" title="绿色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#252b37" style="--swatch:#252b37" aria-label="黑色" title="黑色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#e29a19" style="--swatch:#e29a19" aria-label="橙色" title="橙色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#9652ae" style="--swatch:#9652ae" aria-label="紫色" title="紫色" aria-pressed="false"></button><input type="color" id="inkCustomColor" value="#d94040" aria-label="自选笔迹颜色" title="自选颜色"></div><span class="ink-divider"></span><label>粗细<input id="inkSize" type="range" min="2" max="12" step="1" value="5" aria-label="笔迹粗细"><output id="inkSizeValue">5</output></label><div class="ink-group"><button id="inkUndo" title="撤销 Ctrl+Z">撤销</button><button id="inkRedo" title="重做 Ctrl+Shift+Z">重做</button><button id="inkClear">清空本页</button><button id="inkClose">完成</button></div><div id="inkMode" aria-live="polite"></div></section><dialog id="transitionDialog" aria-label="翻页特效设置"><button id="transitionClose">关闭 ×</button><h3>翻页特效</h3><p>选择课堂的翻页方式。主题联动会在进入新教学环节时，用光束揭开下一页。</p><div id="transitionChoices"></div><div class="transition-options"><label>动画节奏<select id="transitionSpeed" aria-label="动画节奏"><option value="420">利落 · 0.42 秒</option><option value="650">标准 · 0.65 秒</option><option value="900">舒展 · 0.9 秒</option></select></label><button id="transitionPreview">预览当前效果</button></div><p id="transitionMotionNote" hidden>系统已设置减少动态效果，课件会直接翻页。</p></dialog><dialog id="remoteDialog" aria-label="翻页笔按键设置"><button id="remoteClose">关闭 ×</button><h3>翻页笔联动</h3><p>连接翻页笔的接收器或蓝牙，让浏览器中的课件保持当前活动窗口。常见的上一页、下一页键可直接使用。</p><div id="remoteRows"></div><p id="remoteStatus" role="status"></p><button id="remoteReset">恢复默认按键</button><p class="remote-note">清空只影响当前页批注，可以撤销。也可用键盘 C 清空、F 或 F5 切换全屏。<br>绑定需要按键向浏览器发送键盘信号；仅控制硬件的激光开关不能绑定。</p></dialog><dialog id="tocDialog"><button id="closeToc">关闭 ×</button><h3>课程目录</h3><p style="font-size:15px;margin-bottom:20px">按学案问题顺序编排 · 点击跳转，可隐藏无需讲解的页面</p><div id="tocList"></div></dialog><dialog id="imageDialog" aria-label="图片放大查看"><button id="closeImage">关闭 ×</button><img id="largeImage" alt="放大图片"></dialog><div id="toast" role="status"></div><script>
 // ================= 全局基础工具与 SVG 数学公式正斜体规范引擎（前置挂载，供所有分块脚本直接调用） =================
 window.isManualOverride = function(st, key) {
   return Boolean(st && st.manualOverrides && st.manualOverrides[key]);
@@ -5340,6 +5402,63 @@ window._pptFullBoardState = { open: false, tx: 0, ty: 0, scale: 1.15, cx: 800, c
     if (typeof window.redrawInk === 'function') window.redrawInk();
   }
 
+  function renderBoardControls() {
+    const box = document.getElementById('pptFbControls');
+    if (!box) return;
+    const slide = getActiveSlideObj();
+    const st = liveSimState();
+    const html = (slide && typeof slide._controls === 'function')
+      ? (slide._controls(fb.step, st, document.querySelector('.slide.active')) || '')
+      : '';
+    if (!html || !html.trim()) {
+      box.innerHTML = '';
+      box.hidden = true;
+      syncViewportMetrics();
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = html;
+    syncViewportMetrics();
+
+    box.querySelectorAll('input[type="range"]').forEach(inp => {
+      inp.oninput = (e) => {
+        const k = e.target.dataset.key;
+        const nv = Number(e.target.value);
+        st[k] = isNaN(nv) ? e.target.value : nv;
+        if (typeof window.setManualOverride === 'function') window.setManualOverride(st, k);
+        const out = box.querySelector(`output[data-value="${k}"]`);
+        if (out) {
+          out.textContent = (!isNaN(nv) && !Number.isInteger(nv)) ? nv.toFixed(2) : e.target.value;
+        }
+        const content = document.getElementById('pptFbContent');
+        if (content && slide && typeof slide._renderScene === 'function') {
+          content.innerHTML = slide._renderScene(fb.step, st, document.querySelector('.slide.active')) || '';
+          applyTransform();
+        }
+      };
+    });
+
+    box.querySelectorAll('select').forEach(sel => {
+      sel.onchange = (e) => {
+        const k = e.target.dataset.key;
+        st[k] = e.target.value;
+        if (typeof window.setManualOverride === 'function') window.setManualOverride(st, k);
+        renderBoardStep(fb.step);
+      };
+    });
+
+    box.querySelectorAll('[data-mode-key]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const k = btn.dataset.modeKey;
+        const v = btn.dataset.modeVal;
+        st[k] = (typeof st[k] === 'number') ? (isNaN(+v) ? v : +v) : v;
+        if (typeof window.setManualOverride === 'function') window.setManualOverride(st, k);
+        renderBoardStep(fb.step);
+      };
+    });
+  }
+
   function renderBoardStep(nextStep) {
     const slide = getActiveSlideObj();
     const content = document.getElementById('pptFbContent');
@@ -5349,6 +5468,7 @@ window._pptFullBoardState = { open: false, tx: 0, ty: 0, scale: 1.15, cx: 800, c
     const svgStr = slide._renderScene(fb.step, liveSimState(), document.querySelector('.slide.active')) || '';
     content.innerHTML = svgStr;
     syncStepUI();
+    renderBoardControls();
     applyTransform();
   }
 
@@ -5488,6 +5608,9 @@ window._pptFullBoardState = { open: false, tx: 0, ty: 0, scale: 1.15, cx: 800, c
     if (board) board.classList.remove('open');
     if (fb.open) {
       fb.open = false;
+      if (window.cwRuntime && typeof window.cwRuntime.refreshCurrentSlide === 'function') {
+        window.cwRuntime.refreshCurrentSlide();
+      }
       if (typeof window.restoreInk === 'function') window.restoreInk();
     }
   };
@@ -5648,6 +5771,8 @@ window.createCoordCanvas = function(arg1 = {}, arg2, arg3) {
   const ox = pad.left + (-xMin) * scaleX + (equalAspect ? (plotW - (xMax - xMin) * scaleX) / 2 : 0);
   const oy = pad.top + yMax * scaleY + (equalAspect ? (plotH - (yMax - yMin) * scaleY) / 2 : 0);
   const els = [];
+  const segs = [];
+  const textBoxes = [];
 
   function px(x) { return ox + x * scaleX; }
   function py(y) { return oy - y * scaleY; }
@@ -5760,6 +5885,12 @@ window.createCoordCanvas = function(arg1 = {}, arg2, arg3) {
       const width = cfg.width !== undefined ? cfg.width : 2.2;
       const dash = cfg.dash ? ` stroke-dasharray="${cfg.dash}"` : '';
       els.push(`<polygon points="${svgPts}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"${dash} stroke-linejoin="round"/>`);
+      if (stroke !== 'none' && width > 0 && mathPts.length >= 2) {
+        for (let i = 0; i < mathPts.length; i++) {
+          const [x1, y1] = pt(mathPts[i]), [x2, y2] = pt(mathPts[(i + 1) % mathPts.length]);
+          segs.push([x1, y1, x2, y2]);
+        }
+      }
       return this;
     },
     polygon(mathPts, fillOrCfg, strokeArg, widthArg) {
@@ -5772,6 +5903,7 @@ window.createCoordCanvas = function(arg1 = {}, arg2, arg3) {
       const width = cfg.width || 1.8;
       const dash = cfg.dash ? ` stroke-dasharray="${cfg.dash}"` : '';
       els.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${color}" stroke-width="${width}"${dash} stroke-linecap="round"/>`);
+      segs.push([x1, y1, x2, y2]);
       /* arrow: true | 'end' → 终点箭头；'start' → 起点箭头；'both' → 两端 */
       const arrow = cfg.arrow === true ? 'end' : cfg.arrow;
       if (arrow) {
@@ -5834,12 +5966,110 @@ window.createCoordCanvas = function(arg1 = {}, arg2, arg3) {
     },
     drawText(mathPt, textStr, cfg = {}) {
       const [sx, sy] = pt(mathPt);
+      const dx = cfg.dx !== undefined ? Number(cfg.dx) : 0;
+      const dy = cfg.dy !== undefined ? Number(cfg.dy) : 0;
+      const tx = sx + dx, ty = sy + dy;
       const fs = cfg.fontSize || cfg.size || 16;
       const anchor = cfg.anchor || 'middle';
       const color = cfg.fill || cfg.color || '#1e293b';
       const style = cfg.italic === true ? ' font-style="italic"' : (cfg.italic === false ? ' font-style="normal"' : '');
-      els.push(`<text x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" text-anchor="${anchor}" font-size="${fs}" font-weight="${cfg.weight || 700}" fill="${color}"${style} stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${window.svgAutoFormatText(textStr, fs)}</text>`);
+      const hasAnchor = (cfg.dx !== undefined || cfg.dy !== undefined || cfg.anchorPt);
+      let ax = sx, ay = sy;
+      if (cfg.anchorPt) [ax, ay] = pt(cfg.anchorPt);
+      const anchorAttr = hasAnchor ? ` data-anchor-x="${ax.toFixed(1)}" data-anchor-y="${ay.toFixed(1)}"` : '';
+      textBoxes.push({ x: tx, y: ty, w: Math.max(12, String(textStr).length * fs * 0.65), h: fs * 1.1 });
+      els.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${fs}" font-weight="${cfg.weight || 700}" fill="${color}"${style}${anchorAttr} stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${window.svgAutoFormatText(textStr, fs)}</text>`);
       return this;
+    },
+    labelPoint(mathPt, textStr, cfg = {}) {
+      const [px0, py0] = pt(mathPt);
+      const fs = cfg.fontSize || cfg.size || 20;
+      const dist = cfg.dist !== undefined ? Number(cfg.dist) : 18;
+      const weight = cfg.weight !== undefined ? cfg.weight : 400;
+      const color = cfg.fill || cfg.color || '#000000';
+      const estW = Math.max(12, String(textStr).length * fs * 0.65);
+      const estH = fs * 1.1;
+
+      function distPtToSeg(qx, qy, x1, y1, x2, y2) {
+        const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy;
+        if (l2 < 1e-6) return Math.hypot(qx - x1, qy - y1);
+        const t = Math.max(0, Math.min(1, ((qx - x1) * vx + (qy - y1) * vy) / l2));
+        return Math.hypot(qx - (x1 + t * vx), qy - (y1 + t * vy));
+      }
+
+      let prefDeg = cfg.preferredDeg;
+      if (prefDeg === undefined || prefDeg === null) {
+        const rayAngles = [];
+        for (const [x1, y1, x2, y2] of segs) {
+          const dEnd1 = Math.hypot(px0 - x1, py0 - y1);
+          const dEnd2 = Math.hypot(px0 - x2, py0 - y2);
+          const dLine = distPtToSeg(px0, py0, x1, y1, x2, y2);
+          if (dEnd1 < 8) {
+            rayAngles.push((Math.atan2(-(y2 - y1), x2 - x1) * 180 / Math.PI + 360) % 360);
+          } else if (dEnd2 < 8) {
+            rayAngles.push((Math.atan2(-(y1 - y2), x1 - x2) * 180 / Math.PI + 360) % 360);
+          } else if (dLine < 8) {
+            const a1 = (Math.atan2(-(y2 - y1), x2 - x1) * 180 / Math.PI + 360) % 360;
+            rayAngles.push(a1, (a1 + 180) % 360);
+          }
+        }
+        if (rayAngles.length >= 2) {
+          rayAngles.sort((a, b) => a - b);
+          let maxGap = -1, bestMid = 90;
+          for (let i = 0; i < rayAngles.length; i++) {
+            const a = rayAngles[i];
+            const b = i + 1 < rayAngles.length ? rayAngles[i + 1] : rayAngles[0] + 360;
+            const gap = b - a;
+            if (gap > maxGap) { maxGap = gap; bestMid = (a + gap / 2) % 360; }
+          }
+          prefDeg = bestMid;
+        } else if (rayAngles.length === 1) {
+          prefDeg = (rayAngles[0] + 180) % 360;
+        } else {
+          prefDeg = 90;
+        }
+      }
+
+      const candAngles = [prefDeg];
+      for (let d = 15; d <= 180; d += 15) {
+        candAngles.push((prefDeg + d) % 360, (prefDeg - d + 360) % 360);
+      }
+
+      let bestScore = -1e9, bestDx = 0, bestDy = -dist;
+      for (const mult of [1.0, 1.22]) {
+        const r = dist * mult;
+        for (const deg of candAngles) {
+          const rad = deg * Math.PI / 180;
+          const dx = Math.cos(rad) * r;
+          const dy = -Math.sin(rad) * r;
+          const cx = px0 + dx, cy = py0 + dy;
+          let minD = 999;
+          for (const [x1, y1, x2, y2] of segs) {
+            const d = distPtToSeg(cx, cy, x1, y1, x2, y2);
+            if (d < minD) minD = d;
+          }
+          for (const tb of textBoxes) {
+            const dxB = Math.max(0, Math.abs(cx - tb.x) - (estW + tb.w) / 2);
+            const dyB = Math.max(0, Math.abs(cy - tb.y) - (estH + tb.h) / 2);
+            const dB = Math.hypot(dxB, dyB);
+            if (dB < minD) minD = dB;
+          }
+          const diff = Math.abs(((deg - prefDeg + 180) % 360) - 180);
+          const score = Math.min(minD, 16) * 2.0 - diff * 0.04 - (mult - 1.0) * 8.0;
+          if (score > bestScore) { bestScore = score; bestDx = dx; bestDy = dy; }
+        }
+        if (bestScore > 18) break;
+      }
+
+      return this.drawText(mathPt, textStr, Object.assign({}, cfg, {
+        dx: bestDx,
+        dy: bestDy + fs * 0.34,
+        fontSize: fs,
+        weight,
+        color,
+        anchor: 'middle',
+        anchorPt: mathPt
+      }));
     },
     text(x, y, textStr, colorOrCfg, sizeArg, anchorArg, weightArg) {
       if (typeof colorOrCfg === 'object' && colorOrCfg !== null) {
@@ -6018,6 +6248,7 @@ window.defineSlide = function(cfg) {
       const m = String(cfg.renderBody(st, state, root) || '').match(/<svg\b[\s\S]*?<\/svg>/);
       return m ? m[0] : '';
     } : undefined),
+    _controls: typeof cfg.controls === 'function' ? cfg.controls : null,
     _maxStep: maxStep,
     html: slideHTML
   });

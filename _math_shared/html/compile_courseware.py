@@ -481,7 +481,11 @@ for (var idx = 0; idx < slides.length; idx++) {
         var gx1 = parseFloat(gx[1]) - (gan === "middle" ? gw / 2 : (gan === "end" ? gw : 0)), gyb = parseFloat(gy[1]);
         /* 取字形核心区（四周各收 15%），只有线真正穿过字形才算压字 */
         var shX = gw * 0.15, shY = gfs * 0.72 * 0.15;
-        geoTexts.push({ raw: graw, x1: gx1 + shX, x2: gx1 + gw - shX, y1: gyb - gfs * 0.72 + shY, y2: gyb - shY });
+        var gax = ga.match(/data-anchor-x="([^"]+)"/), gay = ga.match(/data-anchor-y="([^"]+)"/);
+        geoTexts.push({
+          raw: graw, x1: gx1 + shX, x2: gx1 + gw - shX, y1: gyb - gfs * 0.72 + shY, y2: gyb - shY,
+          ax: gax ? parseFloat(gax[1]) : NaN, ay: gay ? parseFloat(gay[1]) : NaN
+        });
       }
       function segHitsBox(ax, ay, bx, by, r) {
         var t0 = 0, t1 = 1, dx = bx - ax, dy = by - ay, p = [-dx, dx, -dy, dy], q = [ax - r.x1, r.x2 - ax, ay - r.y1, r.y2 - ay];
@@ -541,9 +545,17 @@ for (var idx = 0; idx < slides.length; idx++) {
         geoShapes.push({ kind: "圆弧", hit: (function(x, y, r0, a, sw) { return function(r) { return arcHitsBox(x, y, r0, a, sw, r); }; })(acx, acy, Math.sqrt(rad2), t0a, dt) });
       }
       for (var gti = 0; gti < geoTexts.length; gti++) {
+        var gtItem = geoTexts[gti];
+        if (!isNaN(gtItem.ax) && !isNaN(gtItem.ay) && gtItem.raw.length <= 3) {
+          var gcx = (gtItem.x1 + gtItem.x2) / 2, gcy = (gtItem.y1 + gtItem.y2) / 2;
+          var driftPx = Math.hypot(gcx - gtItem.ax, gcy - gtItem.ay);
+          if (driftPx > 36) {
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") LABEL-DRIFT: 顶点标注 '" + gtItem.raw + "' 距离真实锚点 " + driftPx.toFixed(0) + "px (>36px)，请缩小 dx/dy 或改用 labelPoint！");
+          }
+        }
         for (var gsi = 0; gsi < geoShapes.length; gsi++) {
-          if (geoShapes[gsi].hit(geoTexts[gti])) {
-            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG TEXT ON " + geoShapes[gsi].kind + ": 标注 '" + geoTexts[gti].raw + "' 压在" + geoShapes[gsi].kind + "上，请调整 dx/dy 让标注离开线条！");
+          if (geoShapes[gsi].hit(gtItem)) {
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG TEXT ON " + geoShapes[gsi].kind + ": 标注 '" + gtItem.raw + "' 压在" + geoShapes[gsi].kind + "上，请调整 dx/dy 让标注离开线条！");
             break;
           }
         }

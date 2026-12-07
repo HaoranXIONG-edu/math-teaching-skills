@@ -73,7 +73,7 @@ function eyebrowBar(s){
 }
 let index=0,simState={},raf=0,playing=false,currentSimType=null;
 // 顶层 let/const 不会挂到 window：画板等前置代码必须经此读取当前页、步骤与参数
-window.cwRuntime={get index(){return index},get simState(){return simState},get slides(){return slides},get currentSlide(){return slides[index]}};
+window.cwRuntime={get index(){return index},get simState(){return simState},get slides(){return slides},get currentSlide(){return slides[index]},refreshCurrentSlide(){if(currentSimType&&ALL_SIMS[currentSimType]){runSimFn(ALL_SIMS[currentSimType],simState,false);syncSlideProgression(simState);bindSimControls(currentSimType);}}};
 const slideStepMemory=new Map();
 const $=s=>document.querySelector(s);
 const fmt=(v,n=2)=>Number(v).toFixed(n);

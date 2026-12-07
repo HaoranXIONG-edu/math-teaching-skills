@@ -74,7 +74,7 @@ description: Use this skill whenever the user asks to optimize a middle/high sch
    - 严禁在 HTML 裸写 `√`（必须用 `<span class="sqrt"><span class="num">...</span></span>`；根号内含上标时**必须**包裹 `<span style="display:inline;">`）或前置 `⌒`（必须用 `window.arcHtml('CD')`）；
    - `data-ans` 内含 HTML 时必须用单引号 `data-ans='...'`；平方统一写 `<sup>2</sup>`（禁止裸 Unicode `²`）；顶点撇号用半角 `A'`（勿用 `A′`）；数学减号用 `−`（`U+2212`）；
    - 严禁在 SVG `<text>` 中裸写未转义 `<`（应写 `&lt;` 或经 `svgAutoFormatText`）及单行斜杠分式（含分式标签须用 `window.svgFoLabel` + `.fraction`）；
-   - **教材标准 SVG 制图规范**：几何多边形顶点、交点、垂足**全图零圆点**，一律用 `cv.drawText(pt, label, { color, fontSize: 20, weight: 400 })` 标出**常规细斜体**（必须显式传 `weight: 400`）；`step = 0` 必须 100% 呈纯粹黑白原题印刷风（严禁渲染 `svgLegendBar`、辅助线、直角标或彩色高亮）；`step >= 1` 调用 `window.svgLegendBar([...])` 时每项**必须显式指定 `type: 'line' | 'dash' | 'dot' | 'angle'`**；
+   - **教材标准 SVG 制图规范**：几何多边形顶点、交点、垂足**全图零圆点**，优先用 `cv.labelPoint(pt, label, { color, fontSize: 20 })` 自动沿最大空白扇区落字，或用 `cv.drawText(pt, label, { dx, dy, color, fontSize: 20, weight: 400 })` 传真实顶点坐标加像素偏移（必须显式传 `weight: 400`，**严禁手算世界坐标偏移**，防缩放漂移 `LABEL-DRIFT`）；`step = 0` 必须 100% 呈纯粹黑白原题印刷风（严禁渲染 `svgLegendBar`、辅助线、直角标或彩色高亮）；`step >= 1` 调用 `window.svgLegendBar([...])` 时每项**必须显式指定 `type: 'line' | 'dash' | 'dot' | 'angle'`**；
    - `<foreignObject>` 与 `<text>` 零碰撞重叠；相似（`∽`）后严禁括号标注 `（AA）` / `（SAS）`。
    - **编译门禁新增（报错即拦截）**：①点名、短标注压在线段、多边形边、圆、圆弧上（标注要用 `dx/dy` 移到线条外侧；落在边上的点如垂足，标注放到边的内侧）；②图例中的 `line/dash` 颜色在当步图中找不到同色线条；③同一行同时出现 `∵` 与 `∴`；④坐标写成全角 `（x，y）`（必须半角 `(x, y)`，题干也一样）；⑤绘图接口传入它不认识的参数（会被静默忽略，如过去给 `drawSegment` 传 `arrow`）。
    - 坐标轴等带箭头线段用 `cv.drawSegment(p1, p2, { arrow: true | 'start' | 'both' })`；整套坐标系优先用 `cv.drawAxes(...)`；`cv.drawText` 支持 `italic: true/false`。

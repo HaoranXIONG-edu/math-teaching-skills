@@ -47,7 +47,7 @@ description: >-
 
 1. **教材标准矢量底座（默认首选）**：统一调用 [scripts/textbook_figure_engine.py](./scripts/textbook_figure_engine.py)（基于 `PyMuPDF` 原生矢量路径，600 DPI 抗锯齿输出，真矢量圆弧与尖锐斜接拐角 `miter join`；旧版 PIL 引擎 `exam_figure_engine.py` 仅作历史兼容）。
    - **物理尺寸驱动**：按 Word 排版宽/高传入 `width_cm / height_cm`，全卷自动统一主线 `0.85 pt`、辅助虚线/角弧/直角符号 `0.55 pt`、标注字号 `9.0 pt`（拉丁字母 `Times New Roman Italic`、希腊字母 `STIXGeneralItalic`、数字/单位正体、中文宋体）、直角符号 `4.5 pt`；多联子图用 `TextbookFigure.combine_horizontal()` 矢量横拼。
-   - **教材标点与避让铁律**：多边形顶点、线段交点、切点**一律不画黑圆点**，仅圆心和孤立点画 `1.05 pt` 精致小圆点；相连折线用 `draw_polygon(..., closed=False)` 保尖锐拐角；圆周/圆弧自动纳入碰撞避让；孤立点作图探究用 `draw_work_box()` 加浅灰虚线作图区域框。
+   - **教材标点与避让铁律**：多边形顶点、线段交点、切点**一律不画黑圆点**，仅圆心和孤立点画 `1.05 pt` 精致小圆点；标注顶点一律传**真实顶点坐标**配合 `smart_label_point`（自动沿最大空白张角扇区避让）或 `draw_math_label_world(..., offset_pt=(...))` 磅值偏移，**严禁手算修改世界坐标来偏移字母**；相连折线用 `draw_polygon(..., closed=False)` 保尖锐拐角；圆周/圆弧自动纳入碰撞避让；孤立点作图探究用 `draw_work_box()` 加浅灰虚线作图区域框。
 2. **严禁手算硬编码交点/切点坐标**：所有交点、切点、垂足必须用公式/代码直接推导，并在脚本中写 **`assert` 几何硬校验**（共圆、共线、垂直、等长）；运行前先过 [scripts/audit_figure_script.py](./scripts/audit_figure_script.py)。
 3. **无剧透、图号闭合与已知量标注原则**：
    - **无剧透**：未证垂直不画直角符号，待证切线不标待证侧切点；但**题干已明确的直角**（如 $\angle ACB=90^\circ$）须标直角符号，教材原题尽量保持课本原朝向。

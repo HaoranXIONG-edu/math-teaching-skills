@@ -53,7 +53,7 @@ description: >-
   - 当试卷中需要重绘的配图数量 **$\ge 3$ 张** 时，**严禁主 Agent 串行逐张绘图**！
   - 必须使用 `invoke_subagent`（`TypeName="self"`）将配图任务拆分为 **2～4 个并行批次**（例如每个 Subagent 负责 3～4 道题的配图），在后台同时计算真实几何坐标并调用 [textbook_figure_engine.py](./scripts/textbook_figure_engine.py) 渲染高清真矢量图片（运行前须过 `audit_figure_script.py` 静态检查）。
 - **配图引擎分工**：
-  - **试卷原题纯享配图 / 解答题常规辅助线附图（默认首选）**：统一调用 [textbook_figure_engine.py](./scripts/textbook_figure_engine.py)（基于 `PyMuPDF` 原生矢量路径，600 DPI 抗锯齿，物理 `cm` 尺寸驱动，顶点零黑圆点，自动碰撞避让；旧版 PIL 引擎 `exam_figure_engine.py` 仅作历史兼容）。
+  - **试卷原题纯享配图 / 解答题常规辅助线附图（默认首选）**：统一调用 [textbook_figure_engine.py](./scripts/textbook_figure_engine.py)（基于 `PyMuPDF` 原生矢量路径，600 DPI 抗锯齿，物理 `cm` 尺寸驱动，顶点零黑圆点，自动沿最大空白扇区碰撞避让；标注顶点一律传真实顶点坐标配合 `smart_label_point` 或 `offset_pt`，严禁手算世界坐标偏移；旧版 PIL 引擎 `exam_figure_engine.py` 仅作历史兼容）。
   - **波利亚解题四步法全景讲义图**：调用 `polya-math-diagram` 技能的 `polya_renderer.py`。
 
 ---
