@@ -47,12 +47,13 @@ description: Use this skill whenever the user asks to optimize a middle/high sch
    - 底层 `shell_prefix.html` 已自动将旧版 `layout-a`～`layout-e` 映射到 `layout-ppt`，全卷严禁出现 `.step` 或 `.prob-step-card`。
 2. **PPT 板书视觉规范**：
    - **左文右图直排**：左侧解答/证明使用 **`29px` 加粗红字（`#c81e1e`，`line-height: 1.66`）**，顶部对齐紧贴题干下方起笔，点按空白处或按空格键逐行浮现；
+   - **板书分三层**：`steps` 条目可写成对象 `{ html, kind }`：`kind: 'given'`（条件/已知，深蓝）、`'reason'`（依据，深灰）、`'conclude'`（结论/答案，红字加框）；不写 `kind` 保持默认红字。每页最终答案或结论那一步**必须**标 `kind: 'conclude'`；
    - **“因为、所以”各占一行**：所有几何证明与推理计算步骤中，**`∵`（因为）与 `∴`（所以）必须分占独立行**（使用 `<br>` 换行或拆分为独立 `steps` 条目，严禁将 `∵ ..., ∴ ...` 挤在同一行），保持卷面证明格式清晰易读；
    - **紧凑胶囊控制栏**：`#controls` 收纳于右上角悬浮胶囊（必须保持 `top: 0`、`overflow: visible`，严禁负偏移遮挡）；滑块与双解切换按钮（`modeButtons` 须带第 3 参 `syncStep`）同行胶囊化排布；
    - **大图直观呈现**：右侧几何/函数图放大至 `460–510px` 宽，顶点字母 `18px`，无多余外框。
 3. **专用高阶版式（`G–J`）**：
    - `layout-g`：多解法对比 / 正误辨析（2/3 列卡片 + 点评 + 末步 `summary`）；
-   - `layout-h`：教研级交互对比表格（`headers` + `cells` + `summary`）；
+   - `layout-h`：教研级交互对比表格（`headers` + `cells` + `summary`）；学生填表类问题加 `revealBy: 'cell'`，除首列外每格单独一步揭晓（步数自动为“行数 ×（列数 − 1）”）；
    - `layout-i`：全屏交互式思维导图 / 课堂小结（`window.renderMindMapScene`）；
    - `layout-j`：多图网格条件辨析（支持 `cols: 2 / 3 / 4 / 5`，如学案有 5 个并排图则用 `cols: 5` 单行呈现）。
 
@@ -63,7 +64,9 @@ description: Use this skill whenever the user asks to optimize a middle/high sch
 1. **一题一页 & 多问拆页**：每个追问独立成页，后问顶部加 `【前问已知】` 横幅；含 $\ge 3$ 小问、数据表+多问或长背景多问时拆页精讲，单页保持 2～4 步。
 2. **零剧透（`step = 0`）**：
    - 题干填空/括号必须用 `<span class="screen-blank" data-step="k" data-ans="..."></span>`（选择题加 `choice-blank`）原位同步回填；
-   - `step = 0` 时仅画原题图形（无配图题仅画空白坐标系），辅助线、数字角与色块在 `step >= 1` 后浮现。
+   - `step = 0` 时仅画原题图形（无配图题仅画空白坐标系），辅助线、数字角与色块在 `step >= 1` 后浮现；
+   - **题目问什么，`step = 0` 就不能画什么**：如题目问“图案中是正几边形”，初始图中不得预先描出这些正多边形（虚线也不行）；
+   - **高亮累积**：`renderScene` 中按步高亮一律写 `step >= k`，图例随步累积（`items.slice(0, step)`）；只有明确要“只看当前一步”时才写 `step === k`。
 3. **SVG 与公式硬规范（编译脚本自动门禁拦截）**：
    - 必须使用 `window.createCoordCanvas({ ..., equalAspect: true })` 传入真实数学坐标绘图，严禁口算像素或省略 `equalAspect: true` 导致圆/弧椭圆变形；
    - 严禁在 SVG 内嵌套子 `<svg>`；
@@ -73,6 +76,8 @@ description: Use this skill whenever the user asks to optimize a middle/high sch
    - 严禁在 SVG `<text>` 中裸写未转义 `<`（应写 `&lt;` 或经 `svgAutoFormatText`）及单行斜杠分式（含分式标签须用 `window.svgFoLabel` + `.fraction`）；
    - **教材标准 SVG 制图规范**：几何多边形顶点、交点、垂足**全图零圆点**，一律用 `cv.drawText(pt, label, { color, fontSize: 20, weight: 400 })` 标出**常规细斜体**（必须显式传 `weight: 400`）；`step = 0` 必须 100% 呈纯粹黑白原题印刷风（严禁渲染 `svgLegendBar`、辅助线、直角标或彩色高亮）；`step >= 1` 调用 `window.svgLegendBar([...])` 时每项**必须显式指定 `type: 'line' | 'dash' | 'dot' | 'angle'`**；
    - `<foreignObject>` 与 `<text>` 零碰撞重叠；相似（`∽`）后严禁括号标注 `（AA）` / `（SAS）`。
+   - **编译门禁新增（报错即拦截）**：①点名、短标注压在线段、多边形边、圆、圆弧上（标注要用 `dx/dy` 移到线条外侧；落在边上的点如垂足，标注放到边的内侧）；②图例中的 `line/dash` 颜色在当步图中找不到同色线条；③同一行同时出现 `∵` 与 `∴`；④坐标写成全角 `（x，y）`（必须半角 `(x, y)`，题干也一样）；⑤绘图接口传入它不认识的参数（会被静默忽略，如过去给 `drawSegment` 传 `arrow`）。
+   - 坐标轴等带箭头线段用 `cv.drawSegment(p1, p2, { arrow: true | 'start' | 'both' })`；整套坐标系优先用 `cv.drawAxes(...)`；`cv.drawText` 支持 `italic: true/false`。
    - **全屏画板与唯一通用批注**：`layers/` 已原生内置真矢量全屏画板（`pptFullBoard`，支持 `50%~320%` 真实 `<svg>` 宽度缩放与独立分步标注）及唯一通用 `✏️ 批注` 引擎（与 `_math_shared/html/` 同步）。
    - **正文与图形闭合规范**：正文严禁中西文/数字/符号间加空格；凡正文引用 `图n`，须在图下或同页闭合标注；不剧透的已知边长与特殊角须在图中标注；反证法/反例图须保持明显视觉落差（如倾斜角 $\ge 35^\circ$）。
 4. **步进同步图形标注规范（对标波利亚解题图示）**：
@@ -82,9 +87,20 @@ description: Use this skill whenever the user asks to optimize a middle/high sch
 
 ---
 
-## 四、核心全局 API 白名单（已前置挂载于 `shell_prefix.html`）
+## 四、课堂讲评设计硬规范（生成 chunk 前先列表给用户确认）
 
-- **页面与组件**：`window.defineSlide(cfg)`、`window.renderStandardCover(cfg)`、`window.pptExampleLayout`、`window.pptInferDiagram`、`window.pptThreeColTable`、`window.renderMindMapScene`、`window.renderMultiPanelScene`、`window.renderChoices(items, cols)`、`window.formalProofStep(lines)`、`window.arcHtml(letters)`。
+1. **“动态”要有下限**：新知探究环节至少 1 页参数驱动演示（`slider` 或拖动），且对应学案中的一个问题。动手前先列《本课核心变量 → 交互方式》表，例如“正 n 边形：n（3～12 滑块）→ 中心角、边心距、周长÷直径”。滑块页用 `renderBody` 让板书数值随参数实时变化。
+2. **先问后答**：每道题 `step = 0` 用 `prompt: '...'` 给出面向学生的“想一想”提问（显示在板书区，第 1 步后自动消失）；操作提示只放在讲解进度条，不占板书区。
+3. **选择题可点选**：题干选项用 `window.pptChoices({ options, answer, cols, explain, retry })`（学生举手作答后老师点选项看对错），不要用静态的 `renderChoices`；答案仍由 `choice-blank` 在最后一步回填。
+4. **模型贯穿**：同一模型（如“半径 R、边心距 r、半边长”组成的直角三角形）在后续每道题中用同一配色，并在图例写模型名。
+5. **多模式页**：`modeButtons` 切换时外壳会按模式各自记住步数（新模式从第 0 步讲起，切回恢复原步数）；只写 `renderBody` 的页，全屏画板自动取其中第一张 SVG 分步标注。
+6. **批注只在本次课堂有效**：刷新页面不丢，关闭课件后自动删除（不写 localStorage），批注工具栏 `新课堂` 按钮可确认后清空全部批注。橡皮擦显示跟随指针的实际擦除范围圈（切换大小时在画面中央预览）；橡皮弹窗内“滑动清屏”拖到底清空本页批注（可撤销）。
+
+---
+
+## 五、核心全局 API 白名单（已前置挂载于 `shell_prefix.html`）
+
+- **页面与组件**：`window.defineSlide(cfg)`、`window.renderStandardCover(cfg)`、`window.pptExampleLayout`、`window.pptInferDiagram`、`window.pptThreeColTable`、`window.renderMindMapScene`、`window.renderMultiPanelScene`、`window.renderChoices(items, cols)`（静态）、`window.pptChoices(cfg)`（可点选）、`window.formalProofStep(lines)`、`window.arcHtml(letters)`。
 - **坐标与标注**：`window.createCoordCanvas(opts)`、`window.svgLegendBar(items, opts)`、`window.svgNumberedAngle(v, p1, p2, num, opts)`、`window.drawTickMarks(cv, p1, p2, count, color)`、`window.svgCalloutTag(anchor, rect, html, opts)`、`window.svgFoLabel`、`window.svgFoCard`、`window.svgAutoFormatText`、`window.draw3DFoldCircle` / `window.toggle3DFoldAnim`。
 - **交互控件**：`slider(key, label, min, max, val, step, unit)`、`modeButtons(key, cur, [[val, label, syncStep], ...])`、`stepBar`、`isManualOverride` / `setManualOverride`。
 - **三层组件库**：`layers/math_components.js`（公式与函数/数轴/箱线图）、`layers/ui_components.js`（题干/填空/选项/表格组件）、`layers/annotation_components.js`（批注画板与 8 种尺规作图工具）。
