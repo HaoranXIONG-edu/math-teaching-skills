@@ -104,7 +104,6 @@ window.slider = slider;
 window.select = select;
 window.actions = actions;
 window.modeButtons = modeButtons;
-
 // ================= 分步渐进式探索全局组件（去AI化、1对1精准点按引擎） =================
 window._blockSeq = 0;
 window._cellSeq = 0;
@@ -943,7 +942,14 @@ function bindSimControls(type){
       e.stopPropagation();
       const k = mBtn.dataset.modeKey;
       const v = mBtn.dataset.modeVal;
+      const prevVal = simState[k];
       simState[k] = (typeof simState[k] === 'number') ? (isNaN(+v) ? v : +v) : v;
+      /* 每个模式单独记步数：切到新模式从第 0 步开始讲，切回来恢复原来的步数 */
+      if (String(prevVal) !== String(simState[k])) {
+        const mem = simState._modeSteps || (simState._modeSteps = {});
+        mem[k + '=' + prevVal] = Number(simState.step || 0);
+        simState.step = mem[k + '=' + simState[k]] || 0;
+      }
       if (mBtn.dataset.syncStep !== undefined) {
         simState.step = Math.max(Number(simState.step || 0), Number(mBtn.dataset.syncStep));
       }
@@ -1192,7 +1198,7 @@ function chapter(n){go(slides.findIndex(s=>s.lesson===n))}
 function size(){if(innerWidth<=700){const b=$('.slide-body');if(b)b.style.transform='none';return;}const w=innerWidth,h=$('#viewport').clientHeight;$('#stage').style.transform=`scale(${Math.min(w/1600,h/900)})`;fitContent()}
 $('#closeImage').onclick=()=>$('#imageDialog').close();$('#imageDialog').addEventListener('click',e=>{if(e.target===$('#imageDialog'))$('#imageDialog').close()});
 $('#prev').onclick=()=>stepSlide(-1);$('#next').onclick=()=>stepSlide(1);
-document.addEventListener('click',e=>{if(e.target.closest('[data-open-full-stem]')){openFullStemModal();return;}if(e.target.tagName==='IMG'&&e.target.closest('.slide')){const picture=document.querySelector('#largeImage');picture.src=e.target.src;picture.alt=e.target.alt;$('#imageDialog').showModal();return;}const b=e.target.closest('button');if(!b)return;if(b.dataset.wbMode!==undefined){const wrap=b.closest('.wb-stage-wrap');if(wrap){wrap.setAttribute('data-wb-bg',b.dataset.wbMode);wrap.querySelectorAll('[data-wb-mode]').forEach(x=>x.classList.toggle('active',x===b));if(slides[index]){slides[index]._wbBg=b.dataset.wbMode;slides[index].html=buildWhiteboardHtml(slides[index]._inkKey,b.dataset.wbMode);}}return;}if(b.dataset.wbDelete!==undefined){deleteWhiteboardByKey(b.dataset.wbDelete);return;}if(b.dataset.phase!==undefined){const phase=+b.dataset.phase;const found=slides.findIndex(v=>v.lesson===slides[index].lesson&&phaseOf(v)===phase&&!isSlideHidden(slides.indexOf(v)));if(found>=0)go(found);else{const fallback=slides.findIndex(v=>v.lesson===slides[index].lesson&&phaseOf(v)===phase);if(fallback>=0)go(fallback);}return;}if(b.dataset.chapter)chapter(+b.dataset.chapter);if(b.dataset.jump)go(+b.dataset.jump);if(b.hasAttribute('data-reveal')){const a=b.nextElementSibling,opening=a.hidden;document.querySelectorAll('.answer').forEach(el=>el.hidden=true);document.querySelectorAll('[data-reveal]').forEach(el=>el.setAttribute('aria-expanded','false'));a.hidden=!opening;b.setAttribute('aria-expanded',String(opening));fitContent()}if(b.dataset.option!==undefined){const q=b.closest('.quiz'),correct=+q.dataset.correct,pick=+b.dataset.option;q.querySelectorAll('button').forEach(el=>el.classList.remove('correct','wrong'));b.classList.add(pick===correct?'correct':'wrong');q.nextElementSibling.textContent=pick===correct?q.nextElementSibling.dataset.explain:'再想一想：先检查光线特点和题目条件。';fitContent();}if(b.dataset.tree!==undefined){const ok=b.dataset.tree==='3';$('#treeFeedback').textContent=ok?'正确。D 中影子同向，高树的影子更长，比例与高度一致。':'请再比较：影子是否同向？高树是否对应更长的影子？';b.style.borderColor=ok?'#15927f':'#d99a76';fitContent();}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-open-full-stem]')){openFullStemModal();return;}if(e.target.tagName==='IMG'&&e.target.closest('.slide')){const picture=document.querySelector('#largeImage');picture.src=e.target.src;picture.alt=e.target.alt;$('#imageDialog').showModal();return;}const b=e.target.closest('button');if(!b)return;if(b.dataset.wbMode!==undefined){const wrap=b.closest('.wb-stage-wrap');if(wrap){wrap.setAttribute('data-wb-bg',b.dataset.wbMode);wrap.querySelectorAll('[data-wb-mode]').forEach(x=>x.classList.toggle('active',x===b));if(slides[index]){slides[index]._wbBg=b.dataset.wbMode;slides[index].html=buildWhiteboardHtml(slides[index]._inkKey,b.dataset.wbMode);}}return;}if(b.dataset.wbDelete!==undefined){deleteWhiteboardByKey(b.dataset.wbDelete);return;}if(b.dataset.phase!==undefined){const phase=+b.dataset.phase;const found=slides.findIndex(v=>v.lesson===slides[index].lesson&&phaseOf(v)===phase&&!isSlideHidden(slides.indexOf(v)));if(found>=0)go(found);else{const fallback=slides.findIndex(v=>v.lesson===slides[index].lesson&&phaseOf(v)===phase);if(fallback>=0)go(fallback);}return;}if(b.dataset.chapter)chapter(+b.dataset.chapter);if(b.dataset.jump)go(+b.dataset.jump);if(b.hasAttribute('data-reveal')){const a=b.nextElementSibling,opening=a.hidden;document.querySelectorAll('.answer').forEach(el=>el.hidden=true);document.querySelectorAll('[data-reveal]').forEach(el=>el.setAttribute('aria-expanded','false'));a.hidden=!opening;b.setAttribute('aria-expanded',String(opening));fitContent()}if(b.dataset.option!==undefined){const q=b.closest('.quiz'),correct=+q.dataset.correct,pick=+b.dataset.option;q.querySelectorAll('button').forEach(el=>el.classList.remove('correct','wrong'));b.classList.add(pick===correct?'correct':'wrong');q.nextElementSibling.textContent=pick===correct?q.nextElementSibling.dataset.explain:(q.dataset.retry||'再想一想：回到题目条件，再检查一遍。');fitContent();}if(b.dataset.tree!==undefined){const ok=b.dataset.tree==='3';$('#treeFeedback').textContent=ok?'正确。D 中影子同向，高树的影子更长，比例与高度一致。':'请再比较：影子是否同向？高树是否对应更长的影子？';b.style.borderColor=ok?'#15927f':'#d99a76';fitContent();}});
 function buildWhiteboardHtml(key,bg){
   const m=bg||'grid';
   return `<div class="wb-stage-wrap" data-wb-bg="${m}"><div class="wb-toolbar"><button type="button" data-wb-mode="blank" class="${m==='blank'?'active':''}">空白</button><button type="button" data-wb-mode="grid" class="${m==='grid'?'active':''}">方格</button><button type="button" data-wb-mode="axes" class="${m==='axes'?'active':''}">十字轴</button><button type="button" class="wb-del-btn" data-wb-delete="${key}">删除本页</button></div></div>`;
@@ -1259,24 +1265,19 @@ const inkSettings={color:'#d94040',size:5.5,tool:'pen',dashed:false,shapeType:'a
 const inkPages=new Map();let activeStroke=null,activePointer=null,inkFrame=0,selectedAxesIdx=-1,activeAxesDrag=null,hoveredAxesHandleId=null;
 function slideInkKey(){const base=slides[index]?._inkKey||('orig-'+index);if(window._fullStemOpen)return base+'__fullstem';return (window._pptFullBoardState&&window._pptFullBoardState.open)?(base+'__fullboard'):base;}
 function inkPage(){const k=slideInkKey();if(!inkPages.has(k))inkPages.set(k,{strokes:[],undo:[],redo:[]});return inkPages.get(k)}
+/* 批注只在本次课堂内有效：笔迹写入本标签页的 sessionStorage（误按刷新不丢），
+   关闭课件标签页后浏览器自动清除，下次打开是干净的课件，不会残留上一节课的批注。
+   旧版本曾把批注写进 localStorage，打开时一并清掉。 */
+const inkDraftKey='cw-ink-session-v2::'+cwStorageScope;
+try{localStorage.removeItem(inkStorageKey);}catch(e){}
+function inkPayloadJSON(){const payload={};inkPages.forEach((p,k)=>{if(p&&Array.isArray(p.strokes)&&p.strokes.length)payload[k]=p.strokes;});return Object.keys(payload).length?JSON.stringify(payload):'';}
+function countInkPages(json){try{return json?Object.keys(JSON.parse(json)).filter(k=>!/__(fullstem|fullboard)$/.test(k)).length||1:0;}catch(e){return 0;}}
 function saveInkToStorage(){
- try{
-  const payload={};
-  inkPages.forEach((p,k)=>{if(p&&Array.isArray(p.strokes)&&p.strokes.length)payload[k]=p.strokes;});
-  if(Object.keys(payload).length===0)localStorage.removeItem(inkStorageKey);
-  else localStorage.setItem(inkStorageKey,JSON.stringify(payload));
- }catch(e){}
+ const json=inkPayloadJSON();
+ try{if(json)sessionStorage.setItem(inkDraftKey,json);else sessionStorage.removeItem(inkDraftKey);}catch(e){}
 }
 function loadInkFromStorage(){
- try{
-  const raw=localStorage.getItem(inkStorageKey);
-  if(!raw)return;
-  const parsed=JSON.parse(raw);
-  if(!parsed||typeof parsed!=='object')return;
-  Object.entries(parsed).forEach(([k,strokes])=>{
-   if(Array.isArray(strokes)&&strokes.length)inkPages.set(k,{strokes,undo:[],redo:[]});
-  });
- }catch(e){}
+ try{const parsed=JSON.parse(sessionStorage.getItem(inkDraftKey)||'null');if(parsed&&typeof parsed==='object')Object.entries(parsed).forEach(([k,strokes])=>{if(Array.isArray(strokes)&&strokes.length)inkPages.set(k,{strokes,undo:[],redo:[]});});}catch(e){}
 }
 function exportCurrentSlidePng(){
  const out=document.createElement('canvas');out.width=INK_STAGE_W;out.height=INK_STAGE_H;
@@ -1700,13 +1701,111 @@ initFloatingInk();
 
 
 
-loadInkFromStorage();
-if(inkPages.size){
- const bar=document.createElement('div');bar.id='inkRestoreBar';bar.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;padding:10px 16px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.18);font:600 16px/1.4 "Microsoft YaHei",sans-serif;color:#1e293b';bar.setAttribute('role','alertdialog');
- bar.innerHTML=`<span>检测到上次留下的批注（${inkPages.size} 页）</span><button type="button" data-ink-restore="keep">保留</button><button type="button" data-ink-restore="clear">清空，开始新课</button>`;
- document.body.append(bar);
- bar.addEventListener('click',e=>{const b=e.target.closest('[data-ink-restore]');if(!b)return;if(b.dataset.inkRestore==='clear'){inkPages.clear();saveInkToStorage();restoreInk();}bar.remove();});
- setTimeout(()=>bar.isConnected&&bar.remove(),15000);
-}
+/* ===== 清空全部批注（新课堂） ===== */
+(function setupInkClearAll(){
+ const st=document.createElement('style');
+ st.textContent=`
+#inkToolbar #inkClearAll{padding:6px 11px;min-height:38px;font-size:14px;font-weight:700;border-radius:10px;white-space:nowrap;color:#b42318}
+#inkConfirmDialog{max-width:520px;width:calc(100vw - 48px);padding:26px 28px 22px;border:0;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.28);font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#1e293b}
+#inkConfirmDialog::backdrop{background:rgba(15,23,42,.42)}
+#inkConfirmDialog h3{margin:0 0 10px;font-size:22px}
+#inkConfirmDialog p{margin:0 0 20px;font-size:17px;line-height:1.6;color:#475569}
+#inkConfirmDialog .icd-actions{display:flex;gap:12px;justify-content:flex-end}
+#inkConfirmDialog .icd-actions button{min-height:46px;padding:8px 20px;font-size:17px;font-weight:700;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;cursor:pointer}
+#inkConfirmDialog .icd-actions button.danger{background:#dc2626;border-color:#dc2626;color:#fff}`;
+ document.head.append(st);
+ const btn=document.createElement('button');btn.id='inkClearAll';btn.type='button';btn.textContent='新课堂';
+ btn.title='清空全部批注（新课堂）';btn.setAttribute('aria-label','清空全部批注，开始新课堂');
+ $('#inkClear')?.after(btn);
+ function confirmClear(n){
+  return new Promise(resolve=>{
+   const d=document.createElement('dialog');d.id='inkConfirmDialog';
+   d.innerHTML=`<h3>清空全部批注，开始新课堂？</h3><p>将删除全部 ${n} 页的课堂批注，此操作不能撤销。（关闭课件时批注也会自动删除。）</p><div class="icd-actions"><button type="button" data-v="0">取消</button><button type="button" class="danger" data-v="1">清空全部</button></div>`;
+   let done=false;const finish=v=>{if(done)return;done=true;d.close();d.remove();resolve(v);};
+   d.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)finish(b.dataset.v==='1');});
+   d.addEventListener('cancel',e=>{e.preventDefault();finish(false);});
+   document.body.append(d);d.showModal();d.querySelector('[data-v="0"]').focus();
+  });
+ }
+ window.clearAllInk=async function(){
+  const n=countInkPages(inkPayloadJSON());
+  if(!n){toast('当前没有任何批注');return;}
+  if(!await confirmClear(n))return;
+  inkPages.clear();saveInkToStorage();restoreInk();toast('已清空全部批注，开始新课堂');
+ };
+ btn.onclick=()=>window.clearAllInk();
+ loadInkFromStorage();
+})();
+/* ===== 橡皮擦：①实际擦除范围圈 ②滑动清屏 ===== */
+(function setupEraserTools(){
+ const st=document.createElement('style');
+ st.textContent=`
+#eraserRing{position:fixed;left:0;top:0;z-index:40;pointer-events:none;border-radius:50%;border:2px dashed #334155;background:rgba(255,255,255,.28);box-shadow:0 0 0 1.5px rgba(255,255,255,.85);transform:translate(-50%,-50%);display:none}
+#eraserRing.erasing{border-style:solid;border-color:#dc2626;background:rgba(220,38,38,.10)}
+#eraserRing.preview{transition:opacity .35s ease}
+#eraserRing .er-ring-tip{position:absolute;left:50%;top:100%;transform:translate(-50%,6px);font:700 13px/1 "Microsoft YaHei",sans-serif;color:#334155;background:#fff;padding:4px 8px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,.18)}
+#penLayer.eraser-ring-on{cursor:none!important}
+#eraserSizePopover .er-swipe{position:relative;width:200px;height:34px;margin-left:6px;border-radius:17px;background:rgba(220,38,38,.22);border:1.5px solid rgba(252,165,165,.55);overflow:hidden;touch-action:none;user-select:none}
+#eraserSizePopover .er-swipe-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(220,38,38,.55)}
+#eraserSizePopover .er-swipe-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-left:26px;font-size:13px;font-weight:700;color:#fecaca;letter-spacing:1px;pointer-events:none}
+#eraserSizePopover .er-swipe-knob{position:absolute;left:2px;top:2px;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;border:0;background:#fff;color:#dc2626;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#eraserSizePopover .er-swipe.done{background:rgba(22,163,74,.35);border-color:#86efac}
+#eraserSizePopover .er-swipe.done .er-swipe-text{color:#dcfce7}`;
+ document.head.append(st);
+
+ /* ---- ① 擦除范围圈：直径 = 实际擦除线宽（size×5.2，页面坐标）× 画布在屏幕上的缩放 ---- */
+ const ring=document.createElement('div');ring.id='eraserRing';ring.setAttribute('aria-hidden','true');document.body.append(ring);
+ const eraserDiameter=()=>inkSettings.size*5.2*canvas.getBoundingClientRect().width/INK_STAGE_W;
+ const eraserActive=()=>penOn&&inkSettings.tool==='eraser';
+ let previewTimer=0;
+ function placeRing(x,y){const d=eraserDiameter();ring.style.width=ring.style.height=d+'px';ring.style.left=x+'px';ring.style.top=y+'px';}
+ function hideRing(){ring.style.display='none';ring.classList.remove('erasing');canvas.classList.remove('eraser-ring-on');}
+ function onMove(e){
+  if(!eraserActive()){hideRing();return;}
+  clearTimeout(previewTimer);ring.classList.remove('preview');ring.style.opacity='1';ring.innerHTML='';
+  placeRing(e.clientX,e.clientY);ring.style.display='block';canvas.classList.add('eraser-ring-on');
+ }
+ canvas.addEventListener('pointermove',onMove);
+ canvas.addEventListener('pointerdown',e=>{onMove(e);if(eraserActive())ring.classList.add('erasing');});
+ window.addEventListener('pointerup',()=>ring.classList.remove('erasing'));
+ canvas.addEventListener('pointerleave',hideRing);
+ canvas.addEventListener('pointercancel',hideRing);
+ /* 切换橡皮大小时，在画面中央预览一下新的擦除范围 */
+ function previewRing(){
+  if(!eraserActive())return;
+  const r=canvas.getBoundingClientRect();
+  placeRing(r.left+r.width/2,r.top+r.height/2);
+  ring.innerHTML='<span class="er-ring-tip">擦除范围</span>';
+  ring.classList.add('preview');ring.style.opacity='1';ring.style.display='block';
+  clearTimeout(previewTimer);
+  previewTimer=setTimeout(()=>{ring.style.opacity='0';previewTimer=setTimeout(()=>{if(ring.classList.contains('preview')){hideRing();ring.classList.remove('preview');ring.innerHTML='';}},380);},900);
+ }
+ document.addEventListener('click',e=>{if(e.target.closest('#eraserSizePopover .er-opt'))setTimeout(previewRing,0);if(e.target.closest('[data-ink-tool]')&&inkSettings.tool!=='eraser')hideRing();});
+ $('#inkSize')?.addEventListener('input',()=>setTimeout(previewRing,0));
+
+ /* ---- ② 滑动清屏：把圆钮拖到最右端才清空本页（防误触，可撤销） ---- */
+ const pop=document.getElementById('eraserSizePopover');
+ if(!pop)return;
+ const sw=document.createElement('div');sw.className='er-swipe';
+ sw.innerHTML='<div class="er-swipe-fill"></div><div class="er-swipe-text">滑动清屏 ›››</div><button type="button" class="er-swipe-knob" role="slider" aria-label="向右滑到底，清空本页全部批注（可撤销）" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="向右滑到底：清空本页批注（可撤销）">›</button>';
+ pop.append(sw);
+ const knob=sw.querySelector('.er-swipe-knob'),fill=sw.querySelector('.er-swipe-fill'),txt=sw.querySelector('.er-swipe-text');
+ let dragX=null,pos=0;
+ const maxPos=()=>sw.clientWidth-knob.offsetWidth-4;
+ function setPos(p,anim){pos=Math.max(0,Math.min(maxPos(),p));knob.style.transition=fill.style.transition=anim?'transform .25s ease, width .25s ease':'none';knob.style.transform=`translateX(${pos}px)`;fill.style.width=(pos+knob.offsetWidth/2+2)+'px';knob.setAttribute('aria-valuenow',String(Math.round(pos/maxPos()*100)));}
+ function doClear(){
+  const had=inkPage().strokes.length>0;
+  if(had){clearPen();toast('已清空本页批注，可点“撤销”恢复');}else toast('本页没有批注');
+  sw.classList.add('done');txt.textContent=had?'✓ 已清屏':'本页没有批注';
+  setTimeout(()=>{sw.classList.remove('done');txt.textContent='滑动清屏 ›››';setPos(0,true);},900);
+ }
+ knob.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();dragX=e.clientX-pos;knob.setPointerCapture(e.pointerId);knob.style.cursor='grabbing';});
+ knob.addEventListener('pointermove',e=>{if(dragX===null)return;setPos(e.clientX-dragX,false);});
+ const end=e=>{if(dragX===null)return;dragX=null;knob.style.cursor='';if(pos>=maxPos()*0.92){setPos(maxPos(),false);doClear();}else setPos(0,true);};
+ knob.addEventListener('pointerup',end);knob.addEventListener('pointercancel',end);
+ knob.addEventListener('click',e=>e.stopPropagation());
+ knob.addEventListener('keydown',e=>{if(e.key==='End'){e.preventDefault();setPos(maxPos(),true);doClear();}else if(e.key==='ArrowRight'){e.preventDefault();setPos(pos+maxPos()/4,true);if(pos>=maxPos()*0.92)doClear();}else if(e.key==='ArrowLeft'||e.key==='Home'){e.preventDefault();setPos(0,true);}});
+ sw.addEventListener('click',e=>e.stopPropagation());
+})();
 const hash=location.hash.match(/slide-(\d+)(?:-act-(m\d+))?(?:-step-(\d+))?(?:-b-(\d+))?(-pen)?(-pal)?(-hl)?(-shp)?(-toc)?/);if(hash)index=Math.max(0,Math.min(slides.length-1,+hash[1]-1));else if(isSlideHidden(index)){const firstVis=findNextVisibleIndex(0,1);if(firstVis>=0)index=firstVis;}render();size();if(hash&&hash[2]){simState.action=hash[2];runSimFn(ALL_SIMS[currentSimType],simState,false);syncSlideProgression(simState);bindSimControls(currentSimType);}if(hash&&hash[3])window.advanceSimStep(+hash[3]);if(hash&&hash[4])window.unlockSingleBlock(+hash[4]);if(hash&&hash[5])setPenMode(true);if(hash&&hash[8]){document.querySelector('[data-ink-tool="shape"]')?.click();inkPage().strokes.push({tool:'shape',shapeType:'axes',color:'#384d8f',size:3,dashed:false,points:[{x:580,y:460,w:3},{x:820,y:670,w:3}]},{tool:'shape',shapeType:'rttriangle',color:'#d94040',size:3.2,dashed:false,points:[{x:380,y:510,w:3.2},{x:530,y:660,w:3.2}]});rebuildInk();window.syncSubMenuDock?.();}else if(hash&&hash[7]){document.querySelector('[data-ink-tool="highlight"]')?.click();}else if(hash&&hash[6]){document.getElementById('inkSubMenu')?.classList.add('palette-open');window.syncSubMenuDock?.();}if(hash&&hash[9]){document.getElementById('toc')?.click();}
 </script></body></html>

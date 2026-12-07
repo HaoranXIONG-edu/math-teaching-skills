@@ -242,10 +242,10 @@ footer #pageCount {
   top: 50%;
   transform: translateY(-50%);
   z-index: 15;
-  width: 48px;
+  width: 40px; /* 常驻显示；页面左右已留 64px，不会压住正文 */
   height: 156px;
-  border-radius: 0 16px 16px 0;
-  background: rgba(30, 41, 59, 0.30);
+  border-radius: 0 14px 14px 0;
+  background: rgba(30, 41, 59, 0.26);
   border: 1.5px solid rgba(148, 163, 184, 0.38);
   border-left: 0;
   color: rgba(255, 255, 255, 0.92);
@@ -258,6 +258,7 @@ footer #pageCount {
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
   transition: transform 0.18s ease, background 0.18s ease, width 0.18s ease, color 0.18s ease;
   padding: 0;
+  overflow: hidden;
 }
 .edge-nav-paddle.right {
   right: 0;
@@ -272,16 +273,17 @@ footer #pageCount {
   padding-right: 2px;
 }
 .edge-nav-paddle svg {
-  width: 32px;
-  height: 32px;
+  flex: none;
+  width: 28px;
+  height: 28px;
   stroke: currentColor;
   stroke-width: 2.8;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.edge-nav-paddle:hover:not(:disabled) {
-  width: 56px;
+.edge-nav-paddle:hover:not(:disabled),
+.edge-nav-paddle:focus-visible {
   background: rgba(2, 132, 199, 0.88);
   border-color: #7dd3fc;
   color: #ffffff;
@@ -739,7 +741,8 @@ body #inkToolbar.ink-floating #inkExit {
   background: linear-gradient(90deg, #0ea5e9, #10b981) !important;
 }
 .slide {
-  padding: 54px 26px 12px !important;
+  /* 左右留出 64px，常驻的翻页按钮（40px）不压正文 */
+  padding: 54px 64px 12px !important;
   display: flex !important;
   flex-direction: column !important;
 }
@@ -3545,6 +3548,13 @@ table.stem-data-table tr > th:first-child {
   border-color: #1d4ed8;
   color: #ffffff;
 }
+.layout-h-cell.is-cell-locked { position: relative; cursor: pointer; }
+.layout-h-cell.is-cell-locked > * { opacity: 0; }
+.layout-h-cell.is-cell-locked::after {
+  content: '?'; position: absolute; inset: 10px 14px; border: 1.5px dashed #cbd5e1; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 22px; font-weight: 800;
+}
+.layout-h-cell.is-cell-active { box-shadow: inset 0 0 0 3px #f59e0b; border-radius: 8px; }
 .layout-h-row.is-locked {
   background: #f8fafc;
 }
@@ -4292,6 +4302,14 @@ body.board-blank-mode .ppt-ex-lines {
   font-weight: 700;
 }
 .ppt-ex-line { transition: opacity 0.2s ease; }
+/* 板书分层（步骤对象写 kind）：条件/已知 深蓝、依据 深灰、结论 红色加框；不写 kind 保持默认红字 */
+.ppt-ex-line--given, .ppt-ex-line--given .proof-head, .ppt-ex-line--given .proof-row, .ppt-ex-line--given .proof-sym { color: #1e3a8a !important; }
+.ppt-ex-line--reason, .ppt-ex-line--reason .proof-head, .ppt-ex-line--reason .proof-row, .ppt-ex-line--reason .proof-sym { color: #334155 !important; font-weight: 600 !important; }
+.ppt-ex-line--conclude { align-self: flex-start; padding: 2px 14px; border: 2.5px solid #c81e1e; border-radius: 10px; background: #fff5f5; }
+.ppt-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.ppt-choices .option { font-size: 28px; color: #0f172a; font-weight: 600; }
+.ppt-choices + .feedback { font-size: 26px; color: #0f766e; }
+.ppt-ex-think { color: #0f766e; font-size: 27px; font-weight: 700; padding: 10px 18px; border-left: 6px solid #14b8a6; background: #f0fdfa; border-radius: 0 10px 10px 0; }
 .ppt-ex-line.is-hidden { opacity: 0; pointer-events: none; height: 0; overflow: hidden; margin: 0; padding: 0; }
 .ppt-ex-line .proof-head,
 .ppt-ex-line .proof-row {
@@ -5247,9 +5265,11 @@ window.pptExampleLayout = function(cfg) {
     const reqStep = (typeof ln === "object" && ln.step !== undefined) ? ln.step : (idx + 1);
     const html = (typeof ln === "object") ? ln.html : ln;
     const vis = step >= reqStep;
-    return `<div class="ppt-ex-line ${vis ? "" : "is-hidden"}">${html}</div>`;
+    const kind = (typeof ln === "object" && /^(given|reason|conclude)$/.test(ln.kind || "")) ? ` ppt-ex-line--${ln.kind}` : "";
+    return `<div class="ppt-ex-line${kind} ${vis ? "" : "is-hidden"}">${html}</div>`;
   }).join("");
-  const hint = step === 0 ? `<div class="ppt-ex-hint" style="color:#94a3b8;font-size:24px;font-weight:700;padding:16px 0;">点击空白处或按空格键逐步呈现板书过程 ▸</div>` : "";
+  /* 第 0 步只显示面向学生的思考提问（cfg.prompt）；操作提示已在「讲解进度」条中，不再占用学生看的版面 */
+  const hint = (step === 0 && cfg.prompt) ? `<div class="ppt-ex-hint ppt-ex-think">想一想：${cfg.prompt}</div>` : "";
   const hasMedia = Boolean(cfg.rightSvg && String(cfg.rightSvg).trim());
   return `<div class="ppt-ex-wrap${hasMedia ? "" : " is-full"}">
     <div class="ppt-ex-lines">${hint}${linesHtml}</div>
@@ -5498,6 +5518,17 @@ window.formalProofStep = function(lines) {
   }).join("");
 };
 
+/* 可点选的选择题：学生举手作答后老师点选项看对错；reveal 为 true（通常是最后一步）时直接标出正确答案。
+   用法：window.pptChoices({ options: ['3', '4', '6', '8'], answer: 2, explain: '中心角 360°÷6=60°', reveal: step >= 3, cols: 4 }) */
+window.pptChoices = function(cfg) {
+  const opts = cfg.options || [], ans = Number(cfg.answer), letters = 'ABCDEFGH';
+  const esc = t => String(t == null ? '' : t).replace(/"/g, '&quot;');
+  const colStyle = cfg.cols ? ` style="grid-template-columns:repeat(${Number(cfg.cols)},minmax(0,1fr))"` : '';
+  return `<div class="quiz ppt-choices" data-correct="${ans}" data-retry="${esc(cfg.retry || '')}"${colStyle}>${opts.map((o, i) =>
+    `<button type="button" class="option${cfg.reveal && i === ans ? ' correct' : ''}" data-option="${i}"><b>${letters[i]}</b><span>${o}</span></button>`).join('')}</div>` +
+    `<div class="feedback" aria-live="polite" data-explain="${esc('✅ 正确！' + (cfg.explain || ''))}">${cfg.reveal ? '✅ 正确答案：' + letters[ans] + (cfg.explain ? '。' + cfg.explain : '') : ''}</div>`;
+};
+
 window.renderChoices = function(items, cols) {
   if (!Array.isArray(items)) return "";
   if (cols === 2) {
@@ -5741,6 +5772,15 @@ window.createCoordCanvas = function(arg1 = {}, arg2, arg3) {
       const width = cfg.width || 1.8;
       const dash = cfg.dash ? ` stroke-dasharray="${cfg.dash}"` : '';
       els.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${color}" stroke-width="${width}"${dash} stroke-linecap="round"/>`);
+      /* arrow: true | 'end' → 终点箭头；'start' → 起点箭头；'both' → 两端 */
+      const arrow = cfg.arrow === true ? 'end' : cfg.arrow;
+      if (arrow) {
+        const len = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+        const L = 7 + width * 2.4, W = 3 + width * 1.2;
+        const head = (tx, ty, dx, dy) => `<polygon points="${(tx + dx * 4).toFixed(1)},${(ty + dy * 4).toFixed(1)} ${(tx - dx * L - dy * W).toFixed(1)},${(ty - dy * L + dx * W).toFixed(1)} ${(tx - dx * L + dy * W).toFixed(1)},${(ty - dy * L - dx * W).toFixed(1)}" fill="${color}"/>`;
+        if (arrow === 'end' || arrow === 'both') els.push(head(x2, y2, ux, uy));
+        if (arrow === 'start' || arrow === 'both') els.push(head(x1, y1, -ux, -uy));
+      }
       return this;
     },
     line(x1, y1, x2, y2, colorOrCfg, widthArg, dashArg) {
@@ -5797,7 +5837,8 @@ window.createCoordCanvas = function(arg1 = {}, arg2, arg3) {
       const fs = cfg.fontSize || cfg.size || 16;
       const anchor = cfg.anchor || 'middle';
       const color = cfg.fill || cfg.color || '#1e293b';
-      els.push(`<text x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" text-anchor="${anchor}" font-size="${fs}" font-weight="${cfg.weight || 700}" fill="${color}" stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${window.svgAutoFormatText(textStr, fs)}</text>`);
+      const style = cfg.italic === true ? ' font-style="italic"' : (cfg.italic === false ? ' font-style="normal"' : '');
+      els.push(`<text x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" text-anchor="${anchor}" font-size="${fs}" font-weight="${cfg.weight || 700}" fill="${color}"${style} stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${window.svgAutoFormatText(textStr, fs)}</text>`);
       return this;
     },
     text(x, y, textStr, colorOrCfg, sizeArg, anchorArg, weightArg) {
@@ -5877,7 +5918,13 @@ window.defineSlide = function(cfg) {
   const isAutoPpt = ['layout-a', 'layout-b', 'layout-c', 'layout-d', 'layout-e'].includes(rawLayout);
   const layout = isAutoPpt ? 'layout-ppt' : rawLayout;
   const steps = Array.isArray(cfg.steps) ? cfg.steps : [];
-  const maxStep = steps.length;
+  /* layout-h 可选 revealBy:'cell'：除首列外每个单元格单独作为一步揭晓（适合"先问内角、再问中心角"的填表课） */
+  const hCellsOf = st => {
+    const o = (typeof st === 'object' && st !== null && !Array.isArray(st)) ? st : { cells: Array.isArray(st) ? st : [String(st || '')] };
+    return Array.isArray(o.cells) ? o.cells : [o.title || '', o.html || o.body || ''];
+  };
+  const hByCell = layout === 'layout-h' && cfg.revealBy === 'cell';
+  const maxStep = hByCell ? steps.reduce((n, st) => n + Math.max(1, hCellsOf(st).length - 1), 0) : steps.length;
   const simName = cfg.sim || (`autoSim_${window.UNIT1_THEOREM_SLIDES.length + 1}`);
   const hasFMedia = layout === 'layout-f' && (Boolean(cfg.mediaSvg) || typeof cfg.renderScene === 'function');
   const noSceneLayouts = ['layout-a', 'layout-e', 'layout-g', 'layout-h', 'layout-j', 'layout-ppt'];
@@ -5966,7 +6013,11 @@ window.defineSlide = function(cfg) {
     cover: false,
     sim: simName,
     fullStem: cfg.fullStem || '',
-    _renderScene: cfg.renderScene,
+    /* 只写 renderBody 的页面：全屏画板从 renderBody 输出中取第一张 SVG，同样可以分步标注 */
+    _renderScene: cfg.renderScene || (typeof cfg.renderBody === 'function' ? function(st, state, root) {
+      const m = String(cfg.renderBody(st, state, root) || '').match(/<svg\b[\s\S]*?<\/svg>/);
+      return m ? m[0] : '';
+    } : undefined),
     _maxStep: maxStep,
     html: slideHTML
   });
@@ -6010,10 +6061,11 @@ window.defineSlide = function(cfg) {
         } else {
           const autoLines = steps.map((st, idx) => ({
             step: idx + 1,
-            html: Array.isArray(st) ? (st[1] || st[0] || '') : ((typeof st === 'object' && st !== null) ? (st.html || st.body || st.text || '') : String(st || ''))
+            html: Array.isArray(st) ? (st[1] || st[0] || '') : ((typeof st === 'object' && st !== null) ? (st.html || st.body || st.text || '') : String(st || '')),
+            kind: (typeof st === 'object' && st !== null && !Array.isArray(st)) ? st.kind : undefined
           }));
           const autoSvg = typeof cfg.renderScene === 'function' ? (cfg.renderScene(step, state, root) || '') : '';
-          stg.innerHTML = window.pptExampleLayout({ step, lines: autoLines, rightSvg: autoSvg });
+          stg.innerHTML = window.pptExampleLayout({ step, lines: autoLines, rightSvg: autoSvg, prompt: cfg.prompt });
         }
         if (typeof window.cwFitPptLines === 'function') window.cwFitPptLines(root);
         stg.onclick = function(ev) {
@@ -6107,7 +6159,21 @@ window.defineSlide = function(cfg) {
       const tableEl = root.querySelector('#layoutHTable');
       const gridCols = tableEl ? tableEl.dataset.gridCols : '';
       if (rowsEl) {
+        let hCellBase = 0;
         rowsEl.innerHTML = steps.map((st, idx) => {
+          if (hByCell) {
+            const cells = hCellsOf(st), base = hCellBase;
+            hCellBase += Math.max(1, cells.length - 1);
+            const rowUnlocked = step > base, rowActive = rowUnlocked && step <= hCellBase;
+            const cellsHTML = cells.map((c, ci) => {
+              if (ci === 0) return `<div class="layout-h-cell is-key"><span class="layout-h-key-pill">${c}</span></div>`;
+              const sNum = base + ci;
+              return step >= sNum
+                ? `<div class="layout-h-cell${step === sNum ? ' is-cell-active' : ''}" data-step-goto="${sNum}"><div class="layout-h-cell-body">${c}</div></div>`
+                : `<div class="layout-h-cell is-cell-locked" data-step-goto="${sNum}"><div class="layout-h-cell-body">${c}</div></div>`;
+            }).join('');
+            return `<div class="layout-h-row ${rowActive ? 'is-active' : ''}" style="grid-template-columns:${gridCols};">${cellsHTML}</div>`;
+          }
           const sNum = idx + 1;
           const isUnlocked = step >= sNum;
           const isActive = step === sNum;
@@ -6427,8 +6493,8 @@ window.svgNumberedAngle = function(v, pStart, pEnd, numStr, opts = {}) {
     if (opts.leader) {
       const mx = v[0] + Math.cos(midA) * (radius * 0.75);
       const my = v[1] + Math.sin(midA) * (radius * 0.75);
-      const tx = v[0] + Math.cos(midA) * (labelDist - 7) + (opts.dx || 0);
-      const ty = v[1] + Math.sin(midA) * (labelDist - 7) + (opts.dy || 0);
+      const tx = v[0] + Math.cos(midA) * (labelDist - 13) + (opts.dx || 0);
+      const ty = v[1] + Math.sin(midA) * (labelDist - 13) + (opts.dy || 0);
       out += `<line x1="${mx.toFixed(1)}" y1="${my.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="${color}" stroke-width="1.3"/>`;
     }
     const inner = window.svgAutoFormatText(String(numStr), opts.fontSize || 14);

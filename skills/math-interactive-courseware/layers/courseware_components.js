@@ -833,8 +833,8 @@
         if (opts.leader) {
           var mx = v[0] + Math.cos(midA) * (radius * 0.75);
           var my = v[1] + Math.sin(midA) * (radius * 0.75);
-          var tx = v[0] + Math.cos(midA) * (labelDist - 7) + (opts.dx || 0);
-          var ty = v[1] + Math.sin(midA) * (labelDist - 7) + (opts.dy || 0);
+          var tx = v[0] + Math.cos(midA) * (labelDist - 13) + (opts.dx || 0);
+          var ty = v[1] + Math.sin(midA) * (labelDist - 13) + (opts.dy || 0);
           out += '<line x1="' + mx.toFixed(1) + '" y1="' + my.toFixed(1) + '" x2="' + tx.toFixed(1) + '" y2="' + ty.toFixed(1) + '" stroke="' + color + '" stroke-width="1.3"/>';
         }
         var inner = window.svgAutoFormatText(String(numStr), opts.fontSize || 14);

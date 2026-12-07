@@ -112,6 +112,33 @@ if (typeof window.createCoordCanvas === "function") {
     return cv;
   };
 }
+/* 绘图接口参数白名单：传入方法不认识的参数（如 arrow、italic 写错位置）直接报错，不再被静默忽略 */
+if (typeof window.createCoordCanvas === "function") {
+  var _strictCreate = window.createCoordCanvas;
+  window.createCoordCanvas = function() {
+    var cv = _strictCreate.apply(this, arguments);
+    Object.keys(cv).forEach(function(name) {
+      var orig = cv[name];
+      if (typeof orig !== "function") return;
+      var src = String(orig), sig = (src.match(/^[^(]*\\(([^)]*)\\)/) || [0, ""])[1];
+      if (!/\\bcfg\\b/.test(sig)) return;
+      var allowed = {}, km, kre = /\\bcfg\\.(\\w+)/g;
+      while ((km = kre.exec(src)) !== null) allowed[km[1]] = 1;
+      cv[name] = function() {
+        for (var ai = 0; ai < arguments.length; ai++) {
+          var a = arguments[ai];
+          if (a && typeof a === "object" && !Array.isArray(a)) {
+            Object.keys(a).forEach(function(k) {
+              if (!allowed[k]) __fail("绘图接口 " + name + "() 不支持参数 '" + k + "'（可用：" + Object.keys(allowed).join(", ") + "），该参数会被忽略，请改正！");
+            });
+          }
+        }
+        return orig.apply(this, arguments);
+      };
+    });
+    return cv;
+  };
+}
 if (typeof window.defineSlide === "function") {
   var _origDefineSlide = window.defineSlide;
   window.defineSlide = function(cfg) {
@@ -226,6 +253,13 @@ for (var idx = 0; idx < slides.length; idx++) {
   var cnEnSpaceMatches = cleanedSlideText.match(/[\\u4e00-\\u9fff] [A-Za-z0-9⊙∠△⊥∥]|[A-Za-z0-9°] [\\u4e00-\\u9fff]/g) || [];
   if (cnEnSpaceMatches.length > 0) {
     console.warn("[WARN] Slide " + idx + " (" + (sl.navTag || sl.title) + ") 中西文/符号间存在空格 (" + cnEnSpaceMatches.length + " 处，须零空格): " + cnEnSpaceMatches.slice(0, 3).join(" | "));
+  }
+  var slideVisLines = String(sl.html || "").replace(/<(br|\\/div|\\/p|\\/li|\\/tr)\\b[^>]*>/gi, "\\n").replace(/<[^>]+>/g, "").split("\\n");
+  for (var svi = 0; svi < slideVisLines.length; svi++) {
+    var svl = slideVisLines[svi];
+    if (svl.indexOf("∵") >= 0 && svl.indexOf("∴") >= 0) __fail("Slide " + idx + " (" + (sl.navTag || sl.title) + ") ∵ 和 ∴ 写在同一行：'" + svl.trim().slice(0, 40) + "'。因为、所以必须分行书写！");
+    var sfw = svl.match(/（\\s*[\\-−+]?[0-9A-Za-z√.\\/]+\\s*[，,]\\s*[\\-−+]?[0-9A-Za-z√.\\/]+\\s*）/);
+    if (sfw) __fail("Slide " + idx + " (" + (sl.navTag || sl.title) + ") 坐标使用了全角括号/逗号：'" + sfw[0] + "'。坐标必须写成半角 (x, y)！");
   }
   if (!sl.sim) continue;
   var fn = ALL_SIMS[sl.sim];
@@ -419,6 +453,112 @@ for (var idx = 0; idx < slides.length; idx++) {
           if (fo.x1 < fo2.x2 - 2 && fo.x2 > fo2.x1 + 2 && fo.y1 < fo2.y2 - 2 && fo.y2 > fo2.y1 + 2) {
             __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG FOREIGNOBJECT-FOREIGNOBJECT OVERLAP: '" + fo.raw + "' overlaps '" + fo2.raw + "'!");
           }
+        }
+      }
+      /* ---- 新增：图例一致性 + 文字压线/压圆/压弧 检查 ---- */
+      var legendFree = svgStr.replace(/<g class="svg-legend-bar">[\\s\\S]*?<\\/g>/g, "");
+      var lgRe = /<g class="svg-legend-bar">([\\s\\S]*?)<\\/g>/g, lgm;
+      while ((lgm = lgRe.exec(svgStr)) !== null) {
+        var lgLines = lgm[1].match(/<line[^>]*>/g) || [];
+        for (var lgi = 0; lgi < lgLines.length; lgi++) {
+          var lgY1 = lgLines[lgi].match(/\\by1="([^"]+)"/), lgY2 = lgLines[lgi].match(/\\by2="([^"]+)"/), lgS = lgLines[lgi].match(/stroke="([^"]+)"/);
+          if (!lgS || !lgY1 || !lgY2 || lgY1[1] !== lgY2[1]) continue; /* 只看水平的图例图标线；竖线是分隔符 */
+          var lgColor = lgS[1].toLowerCase();
+          if (legendFree.toLowerCase().indexOf('stroke="' + lgColor + '"') < 0) {
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") LEGEND/FIGURE MISMATCH: legend shows a " + lgColor + " line, but no element in the figure has stroke=\\"" + lgColor + "\\" at this step!");
+          }
+        }
+      }
+      var geoTexts = [], gtRe = /<text([^>]*)>([\\s\\S]*?)<\\/text>/g, gtm2;
+      while ((gtm2 = gtRe.exec(legendFree)) !== null) {
+        var ga = gtm2[1], gx = ga.match(/\\bx="([^"]+)"/), gy = ga.match(/\\by="([^"]+)"/);
+        if (!gx || !gy || /translate|rotate/.test(legendFree.slice(Math.max(0, gtm2.index - 300), gtm2.index).split("</g>").pop().match(/<g\\b[^>]*>/g) || "")) continue;
+        var graw = gtm2[2].replace(/<[^>]+>/g, "").replace(/&[a-z]+;/g, "x").trim();
+        if (!graw || graw.length > 6) continue; /* 只查点名、短标注（长句标注由文字-文字检查负责） */
+        var gfs = parseFloat((ga.match(/font-size="([^"]+)"/) || [0, 16])[1]);
+        var gan = (ga.match(/text-anchor="([^"]+)"/) || [0, "start"])[1];
+        var gw = 0; for (var gci = 0; gci < graw.length; gci++) gw += gfs * (graw.charCodeAt(gci) > 127 ? 0.95 : 0.56);
+        var gx1 = parseFloat(gx[1]) - (gan === "middle" ? gw / 2 : (gan === "end" ? gw : 0)), gyb = parseFloat(gy[1]);
+        /* 取字形核心区（四周各收 15%），只有线真正穿过字形才算压字 */
+        var shX = gw * 0.15, shY = gfs * 0.72 * 0.15;
+        geoTexts.push({ raw: graw, x1: gx1 + shX, x2: gx1 + gw - shX, y1: gyb - gfs * 0.72 + shY, y2: gyb - shY });
+      }
+      function segHitsBox(ax, ay, bx, by, r) {
+        var t0 = 0, t1 = 1, dx = bx - ax, dy = by - ay, p = [-dx, dx, -dy, dy], q = [ax - r.x1, r.x2 - ax, ay - r.y1, r.y2 - ay];
+        for (var k = 0; k < 4; k++) {
+          if (p[k] === 0) { if (q[k] < 0) return false; continue; }
+          var tt2 = q[k] / p[k];
+          if (p[k] < 0) { if (tt2 > t1) return false; if (tt2 > t0) t0 = tt2; } else { if (tt2 < t0) return false; if (tt2 < t1) t1 = tt2; }
+        }
+        return true;
+      }
+      function arcHitsBox(cx, cy, rr, a0, sweep, r) {
+        for (var k = 0; k <= 72; k++) {
+          var ang = a0 + sweep * k / 72, px2 = cx + rr * Math.cos(ang), py2 = cy + rr * Math.sin(ang);
+          if (px2 > r.x1 && px2 < r.x2 && py2 > r.y1 && py2 < r.y2) return true;
+        }
+        return false;
+      }
+      var geoShapes = [], gsm;
+      var lnRe = /<line([^>]*)\\/?>/g;
+      while ((gsm = lnRe.exec(legendFree)) !== null) {
+        var la = gsm[1];
+        if (/stroke="#e2e8f0"|stroke="none"/.test(la)) continue;
+        var lv = ["x1", "y1", "x2", "y2"].map(function(k) { var m = la.match(new RegExp("\\\\b" + k + "=\\"([^\\"]+)\\"")); return m ? parseFloat(m[1]) : NaN; });
+        if (lv.some(isNaN)) continue;
+        geoShapes.push({ kind: "线段", hit: (function(v) { return function(r) { return segHitsBox(v[0], v[1], v[2], v[3], r); }; })(lv) });
+      }
+      var pgRe = /<(polygon|polyline)([^>]*)\\/?>/g;
+      while ((gsm = pgRe.exec(legendFree)) !== null) {
+        if (!/stroke="/.test(gsm[2]) || /stroke="none"/.test(gsm[2])) continue;
+        var pps = ((gsm[2].match(/\\bpoints="([^"]+)"/) || [0, ""])[1]).trim().split(/\\s+/).map(function(q) { var xy = q.split(","); return [parseFloat(xy[0]), parseFloat(xy[1])]; });
+        var pxs = pps.map(function(q) { return q[0]; }), pys = pps.map(function(q) { return q[1]; });
+        if (pps.length < 2 || (Math.max.apply(null, pxs) - Math.min.apply(null, pxs) < 28 && Math.max.apply(null, pys) - Math.min.apply(null, pys) < 28)) continue; /* 箭头、直角符号等小图元 */
+        if (gsm[1] === "polygon") pps.push(pps[0]);
+        geoShapes.push({ kind: pps.length > 12 ? "圆" : "多边形边", hit: (function(v) { return function(r) { for (var k = 0; k + 1 < v.length; k++) if (segHitsBox(v[k][0], v[k][1], v[k + 1][0], v[k + 1][1], r)) return true; return false; }; })(pps) });
+      }
+      var ciRe = /<circle([^>]*)\\/?>/g;
+      while ((gsm = ciRe.exec(legendFree)) !== null) {
+        var ca = gsm[1], cr = parseFloat((ca.match(/\\br="([^"]+)"/) || [0, 0])[1]);
+        if (cr < 12 || /stroke="none"/.test(ca) || !/stroke="/.test(ca)) continue;
+        var ccx = parseFloat((ca.match(/\\bcx="([^"]+)"/) || [0, NaN])[1]), ccy = parseFloat((ca.match(/\\bcy="([^"]+)"/) || [0, NaN])[1]);
+        if (isNaN(ccx) || isNaN(ccy)) continue;
+        geoShapes.push({ kind: "圆", hit: (function(x, y, r0) { return function(r) { return arcHitsBox(x, y, r0, 0, Math.PI * 2, r); }; })(ccx, ccy, cr) });
+      }
+      var paRe = /<path([^>]*)\\/?>/g;
+      while ((gsm = paRe.exec(legendFree)) !== null) {
+        var pd = (gsm[1].match(/\\bd="([^"]+)"/) || [0, ""])[1];
+        var am2 = pd.match(/^\\s*M\\s*([\\d.\\-]+)[ ,]+([\\d.\\-]+)\\s*A\\s*([\\d.]+)[ ,]+([\\d.]+)[ ,]+[\\d.\\-]+[ ,]+([01])[ ,]*([01])[ ,]+([\\d.\\-]+)[ ,]+([\\d.\\-]+)\\s*$/);
+        if (!am2) continue;
+        var ax0 = +am2[1], ay0 = +am2[2], arx = +am2[3], ary = +am2[4], laf = +am2[5], swf = +am2[6], ax1 = +am2[7], ay1 = +am2[8];
+        if (Math.abs(arx - ary) > 0.5 || arx < 12) continue; /* 只查圆弧；小于 12px 的是角弧标记 */
+        var mx = (ax0 - ax1) / 2, my = (ay0 - ay1) / 2, rad2 = arx * arx, dd = mx * mx + my * my;
+        if (dd > rad2) rad2 = dd;
+        var coef = Math.sqrt(Math.max(0, (rad2 - dd) / dd)) * (laf === swf ? -1 : 1);
+        var acx = coef * my + (ax0 + ax1) / 2, acy = -coef * mx + (ay0 + ay1) / 2;
+        var t0a = Math.atan2(ay0 - acy, ax0 - acx), t1a = Math.atan2(ay1 - acy, ax1 - acx), dt = t1a - t0a;
+        if (swf && dt < 0) dt += Math.PI * 2; if (!swf && dt > 0) dt -= Math.PI * 2;
+        geoShapes.push({ kind: "圆弧", hit: (function(x, y, r0, a, sw) { return function(r) { return arcHitsBox(x, y, r0, a, sw, r); }; })(acx, acy, Math.sqrt(rad2), t0a, dt) });
+      }
+      for (var gti = 0; gti < geoTexts.length; gti++) {
+        for (var gsi = 0; gsi < geoShapes.length; gsi++) {
+          if (geoShapes[gsi].hit(geoTexts[gti])) {
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") SVG TEXT ON " + geoShapes[gsi].kind + ": 标注 '" + geoTexts[gti].raw + "' 压在" + geoShapes[gsi].kind + "上，请调整 dx/dy 让标注离开线条！");
+            break;
+          }
+        }
+      }
+      /* ---- 新增：板书书写规范（逐步渲染后的 HTML） ---- */
+      var stageHtml = (extraMockEls["#layoutPptStage"] && extraMockEls["#layoutPptStage"].innerHTML) || "";
+      var visLines = stageHtml.replace(/<(br|\\/div|\\/p|\\/li|\\/tr)\\b[^>]*>/gi, "\\n").replace(/<[^>]+>/g, "").split("\\n");
+      for (var vli = 0; vli < visLines.length; vli++) {
+        var vl = visLines[vli];
+        if (vl.indexOf("∵") >= 0 && vl.indexOf("∴") >= 0) {
+          __fail("Slide " + idx + " (" + sl.navTag + ") ∵ 和 ∴ 写在同一行：'" + vl.trim().slice(0, 40) + "'。因为、所以必须分行书写！");
+        }
+        var fwm2 = vl.match(/（\\s*[\\-−+]?[0-9A-Za-z√.\\/]+\\s*[，,]\\s*[\\-−+]?[0-9A-Za-z√.\\/]+\\s*）/);
+        if (fwm2) {
+          __fail("Slide " + idx + " (" + sl.navTag + ") 坐标使用了全角括号/逗号：'" + fwm2[0] + "'。坐标必须写成半角 (x, y)！");
         }
       }
     }
