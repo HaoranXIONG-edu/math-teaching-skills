@@ -28,6 +28,7 @@ description: Use this skill whenever the user asks to create an HTML explanation
    python3 ~/.gemini/config/skills/math-problem-explainer/scripts/compile_explainer.py \
      --title "课题标题" --chunks chunk1.js chunk2.js --output "课题_讲评课件.html"
    ```
+   `compile_explainer.py` 与新授课课件的 `compile_courseware.py` 是同一个编译器（都链接到 `_math_shared/html/compile_courseware.py`），只是在本技能里换了个名字。
    编译器会对每页每一步做静态审查（SVG 文字互相遮挡、矩形/椭圆压字、裸斜杠分数、裸 `√`、`data-ans` 引号、相似括号记号、填空步数越界等），并**一次列出全部问题**，以 `[FAIL] 编译期审查未通过：N 项问题` 开头、退出码 1。必须全部修完再重新编译，不要只修第一条。
 
 ---

@@ -1,1 +1,0 @@
-../../../_math_shared/drawing/audit_figure_script.py

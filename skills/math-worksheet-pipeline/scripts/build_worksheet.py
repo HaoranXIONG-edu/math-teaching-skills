@@ -53,6 +53,7 @@ if SCRIPT_DIR not in sys.path:
 
 import docx_exam_builder as deb          # noqa: E402
 import worksheet_builder as wb           # noqa: E402
+from math_fonts import find_font         # noqa: E402
 
 from PIL import Image, ImageFont         # noqa: E402
 from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL  # noqa: E402
@@ -69,8 +70,9 @@ BLANK_LINE_TWIPS = 520          # 作答空行固定行高 26 pt（TL-11 关网�
 BLANK_CM = BLANK_LINE_TWIPS / 567.0
 FIG_RIGHT_PAD_CM = 0.4          # 浮动图右侧留白（TL-5）
 
-_SONG = ImageFont.truetype("/System/Library/Fonts/Supplemental/Songti.ttc", 1000)
-_TIMES = ImageFont.truetype("/System/Library/Fonts/Supplemental/Times New Roman.ttf", 1000)
+_SONG_PATH, _SONG_INDEX = find_font("songti")
+_SONG = ImageFont.truetype(_SONG_PATH, 1000, index=_SONG_INDEX)
+_TIMES = ImageFont.truetype(find_font("serif")[0], 1000)
 
 
 # ---------------------------------------------------------------- 文本量算

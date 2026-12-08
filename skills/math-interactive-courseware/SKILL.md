@@ -1,29 +1,24 @@
 ---
 name: math-interactive-courseware
-description: Use this skill whenever the user asks to optimize a middle/high school math student worksheet (.docx) and/or generate an interactive HTML dynamic presentation courseware (动态讲解课件.html) for classroom smartboard use. Provides the full-screen Goodnotes interactive HTML shell, adaptive PPT-grade layouts (Layouts F–J & layout-ppt), zero-spoiler step-by-step progression rules, in-place Word XML patching rules, and a parallel Multi-Agent build pipeline.
+description: Use this skill whenever the user asks to generate an interactive HTML dynamic presentation courseware (动态讲解课件.html) for a whole new-lesson class on the classroom smartboard, aligned 1:1 with a finalized student worksheet (.docx). Provides the full-screen Goodnotes interactive HTML shell, adaptive PPT-grade layouts (Layouts F–J & layout-ppt), zero-spoiler step-by-step progression rules, and a parallel Multi-Agent build pipeline. Optimizing or editing the worksheet .docx itself belongs to math-worksheet-pipeline; this skill only reads the finalized worksheet.
 ---
 
-# 数学学案无损优化与交互式 HTML 动态讲解课件开发技能
+# 新授课交互式 HTML 动态讲解课件开发技能
 
-当用户要求“优化某节数学学案（`.docx`）并生成交互式 HTML 动态演示课件”时，严格执行本规范。
+当用户要求为某节数学课生成交互式 HTML 动态演示课件时，严格执行本规范。课件以定稿学案（`.docx`）为唯一数据源；学案本身的新建、优化、配图重绘与原地修补全部由 `math-worksheet-pipeline` 负责，本技能只读取学案、不修改学案。
 
 ---
 
 ## 一、两阶段用户确认制开发流水线（严禁跳步）
 
-### 第一阶段：学案解析与优化版 `.docx` 定稿确认（未定稿前严禁写 HTML）
-1. **结构解析与原图核验**：
+### 第一阶段：确认学案已定稿（未定稿前严禁写 HTML）
+1. **学案未定稿**：用户要求"先优化学案再做课件"，或提供的学案还需修改时，先交给 `math-worksheet-pipeline` 完成学案优化、配图重绘与原地修补，并由用户确认定稿。本技能不直接修改 `.docx`。
+2. **学案已定稿**：用只读工具解析定稿学案，导出全部配图并逐张核验顶点字母、线段关系与子图数量：
    ```bash
    python3 ~/.gemini/config/skills/math-interactive-courseware/scripts/inspect_docx_worksheet.py \
-     "原学案路径.docx" --media-out /tmp/docx_inspect_media --json-out /tmp/docx_inspect_media/audit_report.json
+     "定稿学案路径.docx" --media-out /tmp/docx_inspect_media --json-out /tmp/docx_inspect_media/audit_report.json
    ```
-   用 `read_file` 逐张核验导出配图（及 `*_crop*.png`）的顶点字母、线段关系与子图数量。
-2. **可解性验算、40 分钟容量守恒与原地无损修补**：
-   - 除驱动动点外，其余顶点坐标必须由题干几何条件推导得出，**严禁硬编码自由常数坐标**；题干几何字母必须与配图 `smart_label_point` 1:1 闭合。
-   - 严格控制单节课 40 分钟容量，题量已饱满时严禁机械增补多余习题。
-   - 配图 $\ge 3$ 张时并发 `invoke_subagent` 委托 `math-worksheet-pipeline`（使用 `textbook_figure_engine.py` 600 DPI 真矢量引擎）重绘高清图，并用 `docx_inplace_patcher.py`（`DocxWorksheetPatcher`）原地修补 `.docx`（保留页边距/页眉/`12pt` 字号/`1.5` 倍行距；所有填空与网格保持空白；替换配图时同步清空 `<a:srcRect>` 并按新图比例更新尺寸）。
-   - 重绘配图脚本运行前须通过 `audit_figure_script.py` 静态检查。
-3. **强制确认门禁**：向用户提交优化版 `.docx` 与修改清单，待用户确认定稿后再进入第二阶段（若用户直接提供已定稿 `.docx` 要求做课件，则直接进入第二阶段）。
+   课件中需要新画的演示图（如参数驱动动画）用 HTML 层组件绘制；题干几何字母必须与学案配图 1:1 闭合。
 
 ### 第二阶段：基于定稿 `.docx` 1:1 生成 `.html` 动态课件
 1. **锁定单一数据源（1:1 逐字逐空对齐与媒介自适应继承）**：以定稿 `.docx`（或用户最新确认的学案）的题干、填空数量与位置、选项、数据、子图数量为唯一基准，逐字核对提取《课时定稿蓝图》；**严禁为了套用 `layout-i` 思维导图等花哨版式而擅自改写或扩写学案原题设问**（如学案 `追问2` 仅问思想方法与经验时，不得擅自改成全课知识总结导图），也严禁合并或遗漏学案原有的填空空位（如 `____或____` 必须保留两个空）。若学案 Stage 0 已在 `.build/assets/` 归档了教材原生的彩色生活情境/原型原图，可在 1:1 对应页继承并以 base64 内嵌高清彩图（用于情境导入“实景 ↔ 几何抽象”过渡或 `layout-j` 原型辨析），不改变学案题号、不额外强加未要求的总结页。

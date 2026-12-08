@@ -7,25 +7,25 @@ Upgraded with:
 3. Adaptive Narrow-Angle (<25°) Sector Fill + Leader Line annotation (e.g. ∠4)
 4. White Halo Stroke (`draw_halo_text`) + Outward Normal / Bisector Auto-Avoidance (`smart_vertex_pos`)
 """
-import shutil
 import math
+import os
+import shutil
+import sys
 from PIL import Image, ImageDraw, ImageFont
 
-FONT_ITALIC_PATH = "/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf"
-FONT_REGULAR_PATH = "/System/Library/Fonts/Supplemental/Times New Roman.ttf"
-FONT_SONGTI_PATH = "/System/Library/Fonts/Supplemental/Songti.ttc"
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from math_fonts import find_font  # noqa: E402
 
+_FONT_KINDS = {"italic": "serif_italic", "regular": "serif"}
+# 示例图（draw_method1/2/3）的输出目录：命令行第 1 个参数，默认当前目录
+OUT_DIR = sys.argv[1] if __name__ == "__main__" and len(sys.argv) > 1 else os.getcwd()
 _FONT_CACHE = {}
 
 def get_font(kind="italic", size=40):
     key = (kind, int(size))
     if key not in _FONT_CACHE:
-        if kind == "italic":
-            _FONT_CACHE[key] = ImageFont.truetype(FONT_ITALIC_PATH, int(size))
-        elif kind == "regular":
-            _FONT_CACHE[key] = ImageFont.truetype(FONT_REGULAR_PATH, int(size))
-        else:
-            _FONT_CACHE[key] = ImageFont.truetype(FONT_SONGTI_PATH, int(size))
+        path, index = find_font(_FONT_KINDS.get(kind, "songti"))
+        _FONT_CACHE[key] = ImageFont.truetype(path, int(size), index=index)
     return _FONT_CACHE[key]
 
 
@@ -890,8 +890,8 @@ def draw_method1():
         base_size=34, fill=COL_BLACK, align="left"
     )
 
-    out_path1 = "/Users/xionghaoran/Desktop/test/第6题_方法一_波利亚四步法样图.png"
-    out_path2 = "/Users/xionghaoran/Desktop/test/第6题_方法一_作DH垂直AB双相似法.png"
+    out_path1 = os.path.join(OUT_DIR, "第6题_方法一_波利亚四步法样图.png")
+    out_path2 = os.path.join(OUT_DIR, "第6题_方法一_作DH垂直AB双相似法.png")
     img.save(out_path1, dpi=(300, 300))
     shutil.copyfile(out_path1, out_path2)
     print("Saved:", out_path1, "and", out_path2)
@@ -1140,7 +1140,7 @@ def draw_method2():
         base_size=34, fill=COL_BLACK, align="left"
     )
 
-    out_path = "/Users/xionghaoran/Desktop/test/第6题_方法二_等面积勾股相似法.png"
+    out_path = os.path.join(OUT_DIR, "第6题_方法二_等面积勾股相似法.png")
     img.save(out_path, dpi=(300, 300))
     print("Saved:", out_path)
 
@@ -1396,12 +1396,13 @@ def draw_method3():
         base_size=34, fill=COL_BLACK, align="left"
     )
 
-    out_path = "/Users/xionghaoran/Desktop/test/第6题_方法三_射影平行正切法.png"
+    out_path = os.path.join(OUT_DIR, "第6题_方法三_射影平行正切法.png")
     img.save(out_path, dpi=(300, 300))
     print("Saved:", out_path)
 
 
 if __name__ == "__main__":
+    os.makedirs(OUT_DIR, exist_ok=True)
     draw_method1()
     draw_method2()
     draw_method3()

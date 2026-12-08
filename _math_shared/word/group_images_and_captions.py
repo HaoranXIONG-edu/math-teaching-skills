@@ -3,9 +3,15 @@
 """
 将用户定稿的 Word 文档中所有成对的“浮动图片 + 题注文本框”合并为 Word 原生组合对象 (<wpg:wgp>)，
 100% 保留用户定稿的所有文字、间距、图片尺寸与位置，实现“单次拖动即可同时移动图片与标注”。
+
+用法：
+    python3 group_images_and_captions.py 定稿.docx                  # 输出 定稿_grouped.docx
+    python3 group_images_and_captions.py 定稿.docx -o 成品.docx
 """
 
+import argparse
 import copy
+import os
 import re
 import docx
 from docx.oxml import parse_xml
@@ -17,10 +23,6 @@ A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 PIC_NS = "http://schemas.openxmlformats.org/drawingml/2006/picture"
 WPS_NS = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
 WPG_NS = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup"
-
-SRC_DOCX = "/Users/xionghaoran/.gemini/antigravity/scratch/daoyuan_week14_exam/A+&A层第十四周课堂限时训练（6页统考标准版）_user_backup.docx"
-OUT_DOCX = "/Users/xionghaoran/.gemini/antigravity/scratch/daoyuan_week14_exam/A+&A层第十四周课堂限时训练（6页统考标准版）.docx"
-
 
 def extract_pic_and_wsp(doc):
     """收集文档中所有带有 <pic:pic> 的 anchor 及其对应的 <wps:wsp> 题注 anchor（兼容 mc:AlternateContent）"""
@@ -155,7 +157,15 @@ def build_group_anchor(pic_anchor, pic_el, wsp_el, group_id: str):
 
 
 def main():
-    doc = docx.Document(SRC_DOCX)
+    ap = argparse.ArgumentParser(description="把成对的浮动图片与题注文本框组合为 <wpg:wgp> 组合对象")
+    ap.add_argument("src", help="输入 .docx（不会被修改）")
+    ap.add_argument("-o", "--output", help="输出 .docx，默认 <输入>_grouped.docx")
+    args = ap.parse_args()
+    out_docx = args.output or os.path.splitext(args.src)[0] + "_grouped.docx"
+    if os.path.abspath(out_docx) == os.path.abspath(args.src):
+        ap.error("输出路径不能与输入相同，请保留原稿")
+
+    doc = docx.Document(args.src)
     pic_anchors, wsp_anchors = extract_pic_and_wsp(doc)
     print(f"Found {len(pic_anchors)} pic anchors and {len(wsp_anchors)} caption textboxes")
 
@@ -175,8 +185,8 @@ def main():
             wr.getparent().remove(wr)
         print(f"Grouped #{i+1}: para {p_idx} + caption '{txt}' (was at para {wp_idx})")
 
-    doc.save(OUT_DOCX)
-    print("Saved grouped docx:", OUT_DOCX)
+    doc.save(out_docx)
+    print("Saved grouped docx:", out_docx)
 
 
 if __name__ == "__main__":
