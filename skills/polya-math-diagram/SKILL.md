@@ -52,7 +52,7 @@ description: >-
 ## 2. 字体、公式与教学用语铁律
 
 1. **字体与正斜体规范（严禁多余空格）**：
-   - 中文汉字与中文标点：`宋体`（`/System/Library/Fonts/Supplemental/Songti.ttc`），正体；
+   - 中文汉字与中文标点：`宋体`（macOS 为 `Songti.ttc`，其他平台由 `math_fonts.py` 自动找替代宋体），正体；
    - 几何顶点、线段字母、代数变量（如 $A, B, C, DH, AB, x$）：必须使用 `Times New Roman Italic`（斜体）；
    - 特定函数名/缩写（$\text{Rt}, \tan, \sin, \cos$）、数字（`0-9`）、运算符（`+, -, =, :`）：必须使用 `Times New Roman`（正体）；
    - 严禁在中文与字母/数字之间添加空格。
@@ -69,7 +69,7 @@ description: >-
 
 ## 3. 执行步骤与验证清单
 
-1. **导入渲染引擎**：在脚本中导入或复用 [polya_renderer.py](./scripts/polya_renderer.py) 中的 `PolyaCanvas` / 渲染函数（务必使用 `/Users/xionghaoran/.venv-html-to-docx/bin/python3` 运行）。
+1. **导入渲染引擎**：在脚本中导入或复用 [polya_renderer.py](./scripts/polya_renderer.py) 中的 `PolyaCanvas` / 渲染函数（用装有 Pillow 的 `python3` 运行；字体由 `math_fonts.py` 按平台自动查找，见仓库 README）。
 2. **缓存刷新**：若需在对话界面展示更新后的同名图片，必须同时复制一份带新版本号后缀的文件（如 `*_v2.png`）到对话的 Artifact 目录后再嵌入 Markdown，防止界面图片缓存导致显示旧图。
 3. **视觉自检**：生成图片后，必须调用 `read_file` 查看图片，确认：
    - 没有任何文字超出圆角框右边界；

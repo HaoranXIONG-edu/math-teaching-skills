@@ -67,7 +67,7 @@ description: >-
   python3 ~/.gemini/config/skills/math-worksheet-pipeline/scripts/build_worksheet.py spec.json
   ```
   支持块类型：`banner / p / opts / img / blank / spacer / qfig / brain / subtitle / table / box`。单小题配图一律用 `qfig`（右对齐 `wrapSquare` 清爽模式），仅宽幅双/三联图用 `img` 置题干下方；Stage 0 归档至 `.build/assets/` 的高清彩色情境/原型原图须保留并在 `spec.json` 元数据中记录，供下游 HTML 课件无缝继承。
-- **改现有学案**：先用 `inspect_docx_worksheet.py` 反解查看，再走 [scripts/docx_inplace_patcher.py](./scripts/docx_inplace_patcher.py) 的 `DocxWorksheetPatcher` 原地修补（换图统一调用 `replace_media_and_clear_crop({"imageX.png": "新图.png"})` 锁定 `0.0%` 纵横比）。
+- **改现有学案**：先用 `inspect_docx_worksheet.py` 反解查看，再走 [scripts/docx_inplace_patcher.py](./scripts/docx_inplace_patcher.py) 的 `DocxWorksheetPatcher` 原地修补（换图统一调用 `replace_media_and_clear_crop({"imageX.png": "新图.png"})` 锁定 `0.0%` 纵横比）。修补时保留原稿页边距、页眉、`12pt` 字号与 `1.5` 倍行距，所有填空与网格保持空白；需重绘的配图 $\ge 3$ 张时并发子智能体绘制，每个重绘脚本运行前先通过 `audit_figure_script.py` 静态检查。（本规则由 `math-interactive-courseware` 第一阶段移交而来：课件技能只读学案，学案的一切修改都在本技能完成。）
 - **交付门禁**：必须通过 `run_preprint_audit()` 且 `ok=True`（阻断项清零，包含逐图号图注闭合校验、中西文零空格提示及最大畸变 `0.0%`）；因本机无 LibreOffice 自动转 PDF，交付前须说明已过结构与视觉核图校验，建议教师打开确认分页。
 
 ---

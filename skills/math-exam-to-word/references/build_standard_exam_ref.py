@@ -19,7 +19,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn, nsdecls
 
-sys.path.insert(0, "/Users/xionghaoran/.gemini/config/plugins/polya-math-diagram/skills/math-exam-to-word/scripts")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts"))
 from docx_exam_builder import (
     ExamDocumentBuilder,
     fill_rich_paragraph,
@@ -28,7 +28,8 @@ from docx_exam_builder import (
     add_styled_run,
 )
 
-BASE_DIR = "/Users/xionghaoran/.gemini/antigravity/scratch/daoyuan_week14_exam"
+# 工作目录：命令行第 1 个参数（内含 orig_figures/），默认当前目录；成品 .docx 也写到这里
+BASE_DIR = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 FIG_DIR = os.path.join(BASE_DIR, "orig_figures")
 M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"

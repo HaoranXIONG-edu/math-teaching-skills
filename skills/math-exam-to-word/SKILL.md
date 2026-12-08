@@ -61,8 +61,8 @@ description: >-
 ### 第三步：一键合成 `.docx` 并校验
 所有配图就绪后，执行以下命令秒级合成最终 Word 文档：
 ```bash
-/Users/xionghaoran/.venv-html-to-docx/bin/python3 \
-  /Users/xionghaoran/.gemini/config/plugins/polya-math-diagram/skills/math-exam-to-word/scripts/docx_exam_builder.py \
+python3 \
+  ~/.gemini/config/plugins/polya-math-diagram/skills/math-exam-to-word/scripts/docx_exam_builder.py \
   exam_data.json output.docx
 ```
 
@@ -71,8 +71,8 @@ description: >-
 ## 📐 `exam_figure_engine.py` 快速作图模板（仅需 15 行代码/图）
 
 ```python
-import sys
-sys.path.insert(0, "/Users/xionghaoran/.gemini/config/plugins/polya-math-diagram/skills/math-exam-to-word/scripts")
+import os, sys
+sys.path.insert(0, os.path.expanduser("~/.gemini/config/plugins/polya-math-diagram/skills/math-exam-to-word/scripts"))
 from exam_figure_engine import ExamFigure
 
 # 1. 创建 2400px (300 DPI) 画布并传入真实数学坐标 (y 轴向上为正)

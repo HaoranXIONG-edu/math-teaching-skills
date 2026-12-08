@@ -14,35 +14,23 @@
 import math
 import os
 import re
+import sys
 from PIL import Image, ImageDraw, ImageFont
 
-FONT_SONGTI_PATHS = [
-    "/System/Library/Fonts/Supplemental/Songti.ttc",
-    "/System/Library/Fonts/STHeiti Light.ttc",
-    "/Library/Fonts/Songti.ttc",
-]
-FONT_TNR_REGULAR_PATHS = [
-    "/System/Library/Fonts/Supplemental/Times New Roman.ttf",
-    "/Library/Fonts/Times New Roman.ttf",
-]
-FONT_TNR_ITALIC_PATHS = [
-    "/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf",
-    "/Library/Fonts/Times New Roman Italic.ttf",
-]
-FONT_TNR_BOLD_PATHS = [
-    "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
-    "/Library/Fonts/Times New Roman Bold.ttf",
-]
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from math_fonts import find_font  # noqa: E402
+
+_FONT_KINDS = {"zh": "songti", "italic": "serif_italic", "bold": "serif_bold", "regular": "serif"}
 
 
-def _load_font(paths, size: int, index: int = 0):
-    for p in paths:
-        if os.path.exists(p):
-            try:
-                return ImageFont.truetype(p, size, index=index)
-            except Exception:
-                return ImageFont.truetype(p, size)
-    return ImageFont.load_default()
+def _load_font(kind: str, size: int):
+    path, index = find_font(_FONT_KINDS.get(kind, "serif"))
+    if os.path.basename(path) == "Songti.ttc":
+        index = 6  # macOS Songti.ttc 的第 6 个字面是本引擎一直使用的宋体字面
+    try:
+        return ImageFont.truetype(path, size, index=index)
+    except OSError:
+        return ImageFont.truetype(path, size)
 
 
 class MathFontSet:
@@ -54,14 +42,7 @@ class MathFontSet:
         size = max(12, int(round(size)))
         key = (kind, size)
         if key not in self._cache:
-            if kind == "zh":
-                self._cache[key] = _load_font(FONT_SONGTI_PATHS, size, index=6)
-            elif kind == "italic":
-                self._cache[key] = _load_font(FONT_TNR_ITALIC_PATHS, size)
-            elif kind == "bold":
-                self._cache[key] = _load_font(FONT_TNR_BOLD_PATHS, size)
-            else:
-                self._cache[key] = _load_font(FONT_TNR_REGULAR_PATHS, size)
+            self._cache[key] = _load_font(kind, size)
         return self._cache[key]
 
 

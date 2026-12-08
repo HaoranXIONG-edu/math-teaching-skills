@@ -13,22 +13,20 @@
 
 import math
 import os
+import sys
 import tempfile
 import fitz  # PyMuPDF
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from math_fonts import find_font  # noqa: E402
+
 PT_PER_CM = 72.0 / 2.54  # 28.3464567 pt/cm
 
-FONT_TNR_REG = "/System/Library/Fonts/Supplemental/Times New Roman.ttf"
-FONT_TNR_ITA = "/System/Library/Fonts/Supplemental/Times New Roman Italic.ttf"
-FONT_STIX_ITA = "/System/Library/Fonts/Supplemental/STIXGeneralItalic.otf"
-_REAL_ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-_ABS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_SONGTI_REG_ASSET = (
-    os.path.join(_REAL_ROOT, "assets", "SongtiRegular.ttf")
-    if os.path.exists(os.path.join(_REAL_ROOT, "assets", "SongtiRegular.ttf"))
-    else os.path.join(_ABS_ROOT, "assets", "SongtiRegular.ttf")
-)
-FONT_SONGTI = _SONGTI_REG_ASSET if os.path.exists(_SONGTI_REG_ASSET) else "/System/Library/Fonts/Supplemental/Songti.ttc"
+# PyMuPDF 只能读 .ttc 的第 0 个字面，故 single_face=True。
+FONT_TNR_REG = find_font("serif", single_face=True)[0]
+FONT_TNR_ITA = find_font("serif_italic", single_face=True)[0]
+FONT_STIX_ITA = find_font("greek_italic", single_face=True)[0]
+FONT_SONGTI = find_font("songti", single_face=True)[0]
 
 GREEK_CHARS = set("αβγδεζηθικλμνξοπρστυφχψωΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ")
 UPRIGHT_TOKENS = {
