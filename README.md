@@ -32,7 +32,7 @@ cd math-teaching-skills
 - Python 依赖：`pymupdf`、`pillow`、`python-docx`；课堂实测 `classroom_audit.mjs` 另需 Node 与 Playwright。
 - 字体由 `_math_shared/drawing/math_fonts.py` 统一查找，macOS、Windows、Linux 都能直接运行：
   1. 环境变量 `MATH_FONT_SONGTI`、`MATH_FONT_SERIF`、`MATH_FONT_SERIF_ITALIC`、`MATH_FONT_SERIF_BOLD`、`MATH_FONT_GREEK_ITALIC`；
-  2. `_math_shared/assets/` 里的本机字体（如 macOS 宋体单字面 `SongtiRegular.ttf`，约 20 MB，有版权，不进 Git）；
+  2. `_math_shared/assets/` 里的本机字体（如 macOS 宋体单字面 `SongtiRegular.ttf`，约 20 MB，有版权，不进 Git）；没有原版字体的服务器也可以把思源宋体、STIXGeneral、Liberation Serif 等开源替代字体放进去，见 `_math_shared/assets/README.md`；
   3. 系统字体：macOS 宋体 / Times New Roman，Windows `simsun.ttc` / `times.ttf`，Linux 上用 Noto Serif CJK SC、AR PL UMing 代替宋体，Liberation Serif 代替 Times New Roman，STIXGeneral 作希腊字母；
   4. 最后用 `fc-match` 兜底。
 - 运行 `python3 _math_shared/drawing/math_fonts.py` 可查看本机实际用到的字体。Linux 上的替代字体与 macOS 原字体字形略有差别，正式印刷稿建议在装有宋体和 Times New Roman 的机器上出图，或把这两种字体放进 `_math_shared/assets/`。
