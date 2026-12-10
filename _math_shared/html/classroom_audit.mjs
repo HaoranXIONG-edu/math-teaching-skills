@@ -146,11 +146,12 @@ for (let i = 0; i < total; i++) {
 }
 
 // ---------- 页面密度：同一题相邻两页合起来放得下，就提示合并（按实际行高判断，不按步数） ----------
-const MERGE_FILL = 0.9;
+// 两页合并后省掉一份行距与边距，实测两页占比之和 ≤ 1.2 时合并后约占 0.8～0.97，仍在一页内
+const MERGE_FILL = 1.2;
 for (let j = 0; j + 1 < fills.length; j++) {
   const a = fills[j], b = fills[j + 1];
   if (!a.fill || !b.fill || a.phase !== b.phase || b.i !== a.i + 1) continue;
-  if (a.fill + b.fill <= MERGE_FILL) add('WARN', `${a.where} + ${b.where.slice(0, 3)}`, `同一题相邻两页板书分别只占 ${Math.round(a.fill * 100)}% 和 ${Math.round(b.fill * 100)}%，合起来一页放得下，建议合并以减少翻页（两页的图无法共用时可保留）`);
+  if (a.fill + b.fill <= MERGE_FILL) add('WARN', `${a.where} + ${b.where.slice(0, 3)}`, `同一题相邻两页板书分别只占 ${Math.round(a.fill * 100)}% 和 ${Math.round(b.fill * 100)}%，合起来大致一页放得下，建议合并以减少翻页（两页的图无法共用时可保留）`);
 }
 
 // ---------- 课堂交互冒烟 ----------
