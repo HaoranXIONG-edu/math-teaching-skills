@@ -17,8 +17,9 @@
 
 查找顺序：
     1. 环境变量 MATH_FONT_<KIND>（如 MATH_FONT_SONGTI=/path/to/font.ttf），取第 0 个字面；
-    2. _math_shared/assets/ 下的本地字体（如 SongtiRegular.ttf，不进 Git）；
-    3. macOS、Windows、Linux 的常见安装位置；
+    2. _math_shared/assets/ 下的原版字体（如 SongtiRegular.ttf，不进 Git）；
+    3. macOS、Windows 的常见安装位置，然后是 assets/ 里的开源替代字体
+       （NotoSerifCJKsc / STIXGeneral / LiberationSerif），再是 Linux 系统字体；
     4. fontconfig 的 fc-match（Linux 上兜底）。
 都找不到时抛出 FileNotFoundError，并提示设哪个环境变量。
 """
@@ -43,6 +44,8 @@ _CANDIDATES = {
         ("/Library/Fonts/Songti.ttc", 0),
         ("/System/Library/Fonts/STHeiti Light.ttc", 0),
         (f"{_WIN}/simsun.ttc", 0),
+        # 开源替代字体也可放进 assets/（见 assets/README.md），排在系统原字体之后
+        (os.path.join(ASSETS_DIR, "NotoSerifCJKsc-Regular.otf"), 0),
         ("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", 2),
         ("/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc", 2),
         ("/usr/share/fonts/google-noto-cjk/NotoSerifCJK-Regular.ttc", 2),
@@ -55,8 +58,10 @@ _CANDIDATES = {
         (f"{_WIN}/times.ttf", 0),
         ("/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf", 0),
         # Linux：STIXGeneral 与 Times 同风格且含 ∠ △ ≌ ∽ ∥ ⊥ 等符号，优先于 Liberation Serif
+        (os.path.join(ASSETS_DIR, "STIXGeneral-Regular.otf"), 0),
         ("/usr/share/fonts/opentype/stix/STIXGeneral-Regular.otf", 0),
         ("/usr/share/fonts/stix/STIXGeneral-Regular.otf", 0),
+        (os.path.join(ASSETS_DIR, "LiberationSerif-Regular.ttf"), 0),
         ("/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf", 0),
         ("/usr/share/fonts/liberation-serif/LiberationSerif-Regular.ttf", 0),
     ],
@@ -67,8 +72,10 @@ _CANDIDATES = {
         (f"{_WIN}/timesi.ttf", 0),
         ("/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Italic.ttf", 0),
         # Linux：STIXGeneral 与 Times 同风格且含 ∠ △ ≌ ∽ ∥ ⊥ 等符号，优先于 Liberation Serif
+        (os.path.join(ASSETS_DIR, "STIXGeneral-Italic.otf"), 0),
         ("/usr/share/fonts/opentype/stix/STIXGeneral-Italic.otf", 0),
         ("/usr/share/fonts/stix/STIXGeneral-Italic.otf", 0),
+        (os.path.join(ASSETS_DIR, "LiberationSerif-Italic.ttf"), 0),
         ("/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf", 0),
         ("/usr/share/fonts/liberation-serif/LiberationSerif-Italic.ttf", 0),
     ],
@@ -79,14 +86,17 @@ _CANDIDATES = {
         (f"{_WIN}/timesbd.ttf", 0),
         ("/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman_Bold.ttf", 0),
         # Linux：STIXGeneral 与 Times 同风格且含 ∠ △ ≌ ∽ ∥ ⊥ 等符号，优先于 Liberation Serif
+        (os.path.join(ASSETS_DIR, "STIXGeneral-Bold.otf"), 0),
         ("/usr/share/fonts/opentype/stix/STIXGeneral-Bold.otf", 0),
         ("/usr/share/fonts/stix/STIXGeneral-Bold.otf", 0),
+        (os.path.join(ASSETS_DIR, "LiberationSerif-Bold.ttf"), 0),
         ("/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf", 0),
         ("/usr/share/fonts/liberation-serif/LiberationSerif-Bold.ttf", 0),
     ],
     "greek_italic": [
         (os.path.join(ASSETS_DIR, "STIXGeneralItalic.otf"), 0),
         (f"{_MAC}/STIXGeneralItalic.otf", 0),
+        (os.path.join(ASSETS_DIR, "STIXGeneral-Italic.otf"), 0),
         ("/usr/share/fonts/opentype/stix/STIXGeneral-Italic.otf", 0),
         ("/usr/share/fonts/stix/STIXGeneral-Italic.otf", 0),
     ],
