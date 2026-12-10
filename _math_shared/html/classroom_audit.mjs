@@ -181,6 +181,21 @@ if (firstStepped >= 0) {
   });
   if (fb && !fb.label.startsWith(`标注 ${fb.step}/`)) add('ERROR', '交互', `全屏画板没有跟随当前步骤：页面第 ${fb.step} 步，画板显示“${fb.label}”`);
 
+  // 全屏画板开着时按翻页笔：应推进画板标注，不能在画板后面翻走页面；越过最后一步只关闭画板
+  await page.evaluate(i => go(i), sid); await page.waitForTimeout(120);
+  await setStep(0);
+  const fbKey0 = await page.evaluate(() => { const b = document.querySelector('#content .ppt-board-open-btn'); if (!b) return null; b.click(); return { i: window.cwRuntime.index, s: window._pptFullBoardState.step, max: window._pptFullBoardState.maxStep }; });
+  if (fbKey0) {
+    await page.keyboard.press('PageDown'); await page.waitForTimeout(120);
+    const k1 = await page.evaluate(() => ({ i: window.cwRuntime.index, s: window._pptFullBoardState.step, open: window._pptFullBoardState.open }));
+    if (k1.i !== fbKey0.i) add('ERROR', '交互', `全屏画板开着时按 PageDown，页面在画板后面翻到了第 ${k1.i + 1} 页（应推进画板标注）`);
+    else if (fbKey0.max > 0 && k1.s !== fbKey0.s + 1) add('ERROR', '交互', `全屏画板开着时按 PageDown，画板标注没有前进（${fbKey0.s} → ${k1.s}）`);
+    for (let n = 0; n < fbKey0.max + 1; n++) { await page.keyboard.press('PageDown'); await page.waitForTimeout(60); }
+    const k2 = await page.evaluate(() => ({ i: window.cwRuntime.index, open: window._pptFullBoardState.open }));
+    if (k2.open || k2.i !== fbKey0.i) add('ERROR', '交互', `画板标注到底后再按 PageDown，应只关闭画板（现在：画板${k2.open ? '仍开着' : '已关'}，第 ${k2.i + 1} 页）`);
+    await page.evaluate(() => window._pptFullBoardState.open && window.closePptFullBoard());
+  }
+
   // 全屏画板里打开批注：画板中央的点必须落在批注画布上，否则笔迹写不上去
   const fbInk = await page.evaluate(() => {
     const btn = document.querySelector('#content .ppt-board-open-btn'); if (!btn) return null;
