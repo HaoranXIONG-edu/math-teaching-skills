@@ -154,7 +154,7 @@ def add_picture_exact(paragraph, img_path: str, width_cm: float):
     run.add_picture(img_path, width=Cm(width_cm), height=Cm(height_cm))
 
 
-def add_right_floating_picture(paragraph, img_path: str, width_cm: float):
+def add_right_floating_picture(paragraph, img_path: str, width_cm: float, printable_cm: float = None):
     with Image.open(img_path) as im:
         w_px, h_px = im.size
     height_cm = width_cm * (h_px / w_px)
@@ -177,7 +177,7 @@ def add_right_floating_picture(paragraph, img_path: str, width_cm: float):
     anchor.set("behindDoc", "0")
     anchor.set("locked", "0")
     anchor.set("layoutInCell", "1")
-    anchor.set("allowOverlap", "0")
+    anchor.set("allowOverlap", "1")
 
     simplePos = OxmlElement("wp:simplePos")
     simplePos.set("x", "0")
@@ -186,9 +186,10 @@ def add_right_floating_picture(paragraph, img_path: str, width_cm: float):
 
     posH = OxmlElement("wp:positionH")
     posH.set("relativeFrom", "margin")
-    alignH = OxmlElement("wp:align")
-    alignH.text = "right"
-    posH.append(alignH)
+    pc = 18.46 if printable_cm is None else float(printable_cm)
+    offH = OxmlElement("wp:posOffset")
+    offH.text = str(int(round(max(0.0, pc - width_cm) * 360000)))
+    posH.append(offH)
     anchor.append(posH)
 
     posV = OxmlElement("wp:positionV")
@@ -205,7 +206,7 @@ def add_right_floating_picture(paragraph, img_path: str, width_cm: float):
     anchor.append(effectExtent)
 
     wrapSq = OxmlElement("wp:wrapSquare")
-    wrapSq.set("wrapText", "left")
+    wrapSq.set("wrapText", "bothSides")
     anchor.append(wrapSq)
 
     anchor.append(docPr)
@@ -337,6 +338,16 @@ def run_preprint_audit(docx_path: str):
 
     W = f"{{{ns['w']}}}"
     WP = f"{{{ns['wp']}}}"
+    M_NS = f"{{{ns['m']}}}"
+    for p in root.iter(f"{W}p"):
+        ptxt = "".join(
+            el.text or ""
+            for el in p.iter()
+            if el.tag in (f"{W}t", f"{M_NS}t")
+        )
+        stripped = _re.sub(r"[\(\[][^\(\)\[\]]*[\)\]]", "", ptxt)
+        if "," in stripped:
+            issues.append(f"ASCII comma outside parentheses (use Chinese '，'): {ptxt[:32]}")
     warnings = []
     if ext_sync_bad:
         warnings.append(
@@ -405,11 +416,8 @@ def run_preprint_audit(docx_path: str):
                 f"Floating figure without right indent (text overlaps figure): {snippet}"
             )
 
-    # 3) 表格：禁止跨页断行 / 列宽不得超版心
+    # 3) 表格：列宽不得超版心（已解除 cantSplit 限制以支持自由分页）
     for idx, tbl in enumerate(root.iter(f"{W}tbl"), 1):
-        rows = tbl.findall(f"{W}tr")
-        if rows and any(r.find(f"{W}trPr/{W}cantSplit") is None for r in rows):
-            issues.append(f"Table {idx} lacks <w:cantSplit>: may be split across pages")
         grid = tbl.find(f"{W}tblGrid")
         if grid is not None:
             total_cm = sum(int(g.get(f"{W}w") or 0)
@@ -438,11 +446,7 @@ def run_preprint_audit(docx_path: str):
                 + f" (highest referenced 图{max(nums)})"
             )
 
-    # 6) 分页保护
-    if root.find(f".//{W}tbl") is not None and root.find(f".//{W}keepNext") is None:
-        warnings.append(
-            "No <w:keepNext> anywhere: section headings and tables can separate from their content"
-        )
+    # 6) 自由排版模式：不强制要求 keepNext
 
     # 7) 题号用全角点（TL-13）
     fullwidth_nums = _re.findall(r"\d\s*．", all_wt)

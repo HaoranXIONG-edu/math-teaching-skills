@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, os, re, shutil, subprocess, sys, tempfile
+import argparse, base64, json, os, re, shutil, subprocess, sys, tempfile
 
 def run_js_check(js_file_path, is_syntax_only=False):
     if shutil.which("osascript"):
@@ -22,6 +22,8 @@ def main():
     parser.add_argument("--title", required=True, help="Courseware title, e.g., 2.2.2 反比例函数的图象（2）")
     parser.add_argument("--chunks", nargs="+", required=True, help="Ordered list of JS chunk files")
     parser.add_argument("--output", required=True, help="Output HTML file path")
+    parser.add_argument("--spec", help="Optional worksheet spec.json path to enforce archived assets embedding")
+    parser.add_argument("--assets-dir", help="Optional .build/assets/<lesson> directory to enforce assets embedding")
     args = parser.parse_args()
 
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +39,64 @@ def main():
 
     chunk_texts = [open(c, "r", encoding="utf-8").read() for c in args.chunks]
     joined_chunks = "\n\n".join(chunk_texts)
+
+    # 1) 禁止外部相对路径图片（必须 base64 内嵌以保持单文件离线可用）
+    ext_imgs = []
+    for m in re.finditer(r'<img\b[^>]*\bsrc=["\']([^"\']+)["\']', joined_chunks, flags=re.I):
+        src_val = m.group(1).strip()
+        if not (src_val.startswith("data:image/") or src_val.startswith("http://") or src_val.startswith("https://") or "${" in src_val):
+            ext_imgs.append(src_val)
+    if ext_imgs:
+        print("[FAIL] 检测到外部路径图片（单文件 HTML 课件必须内嵌 data:image/...;base64）：\n- " + "\n- ".join(ext_imgs), file=sys.stderr)
+        sys.exit(1)
+
+    # 2) 已归档情境/原型资产落位门禁
+    required_assets = []
+    if args.spec:
+        spec_abs = os.path.abspath(args.spec)
+        spec_dir = os.path.dirname(spec_abs)
+        with open(spec_abs, "r", encoding="utf-8") as sf:
+            spec_obj = json.load(sf)
+        assets_cfg = spec_obj.get("assets") or {}
+        if isinstance(assets_cfg, dict):
+            for k, entry in assets_cfg.items():
+                raw_p = entry if isinstance(entry, str) else (entry.get("path") or entry.get("src") or entry.get("file") or "" if isinstance(entry, dict) else "")
+                if raw_p:
+                    abs_p = raw_p if os.path.isabs(raw_p) else os.path.normpath(os.path.join(spec_dir, raw_p))
+                    required_assets.append((str(k), abs_p))
+    if args.assets_dir:
+        adir = os.path.abspath(args.assets_dir)
+        if os.path.isdir(adir):
+            seen_paths = {p for _, p in required_assets}
+            for fname in sorted(os.listdir(adir)):
+                if os.path.splitext(fname)[1].lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                    abs_p = os.path.join(adir, fname)
+                    if abs_p not in seen_paths:
+                        required_assets.append((os.path.splitext(fname)[0], abs_p))
+
+    if required_assets:
+        b64_payloads = set(re.findall(r'data:image/(?:png|jpe?g|webp);base64,([A-Za-z0-9+/=]{24,})', joined_chunks, flags=re.I))
+        missing_assets = []
+        for key, abs_p in required_assets:
+            if not os.path.isfile(abs_p):
+                missing_assets.append(f"资产 '{key}' 文件不存在: {abs_p}")
+                continue
+            with open(abs_p, "rb") as af:
+                raw_b64_prefix = base64.b64encode(af.read()).decode("ascii")[:48]
+            bname = os.path.basename(abs_p)
+            has_exact_b64 = bool(raw_b64_prefix and raw_b64_prefix in joined_chunks)
+            has_tagged_b64 = bool(
+                (re.search(rf'data-asset\s*=\s*["\'](?:{re.escape(key)}|{re.escape(bname)})["\']', joined_chunks) is not None)
+                and len(b64_payloads) > 0
+            )
+            if not (has_exact_b64 or has_tagged_b64):
+                missing_assets.append(
+                    f"资产 '{key}' ({abs_p}) 未内嵌到课件中；请使用 <img data-asset=\"{key}\" src=\"data:image/...;base64,...\"> 嵌入对应页面"
+                )
+        if missing_assets:
+            print("[FAIL] 情境/原型资产未落位（已归档至 .build/assets/ 的素材必须内嵌到 HTML 课件）：\n- " + "\n- ".join(missing_assets), file=sys.stderr)
+            sys.exit(1)
+        print(f"[OK] 情境/原型资产落位核验通过（共 {len(required_assets)} 项）")
     if not re.search(r"cover\s*:\s*true", joined_chunks):
         raise RuntimeError("Missing cover slide (cover: true) in chunk1! The first slide MUST be the Cover & Learning Objectives slide.")
     if not re.search(r"window\.COURSEWARE_PHASES\s*=", joined_chunks):

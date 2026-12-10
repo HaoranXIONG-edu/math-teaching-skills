@@ -21,15 +21,17 @@ description: Use this skill whenever the user asks to generate an interactive HT
    课件中需要新画的演示图（如参数驱动动画）用 HTML 层组件绘制；题干几何字母必须与学案配图 1:1 闭合。
 
 ### 第二阶段：基于定稿 `.docx` 1:1 生成 `.html` 动态课件
-1. **锁定单一数据源（1:1 逐字逐空对齐与媒介自适应继承）**：以定稿 `.docx`（或用户最新确认的学案）的题干、填空数量与位置、选项、数据、子图数量为唯一基准，逐字核对提取《课时定稿蓝图》；**严禁为了套用 `layout-i` 思维导图等花哨版式而擅自改写或扩写学案原题设问**（如学案 `追问2` 仅问思想方法与经验时，不得擅自改成全课知识总结导图），也严禁合并或遗漏学案原有的填空空位（如 `____或____` 必须保留两个空）。若学案 Stage 0 已在 `.build/assets/` 归档了教材原生的彩色生活情境/原型原图，可在 1:1 对应页继承并以 base64 内嵌高清彩图（用于情境导入“实景 ↔ 几何抽象”过渡或 `layout-j` 原型辨析），不改变学案题号、不额外强加未要求的总结页。
+1. **锁定单一数据源（1:1 逐字逐空对齐与媒介自适应继承）**：以定稿 `.docx`（或用户最新确认的学案）的题干、填空数量与位置、选项、数据、子图数量为唯一基准，逐字核对提取《课时定稿蓝图》；**严禁为了套用 `layout-i` 思维导图等花哨版式而擅自改写或扩写学案原题设问**（如学案 `追问2` 仅问思想方法与经验时，不得擅自改成全课知识总结导图），也严禁合并或遗漏学案原有的填空空位（如 `____或____` 必须保留两个空）。若学案 Stage 0 已在 `.build/assets/` 归档了教材原生的彩色生活情境/原型原图，**必须**在 1:1 对应页继承并以 base64（`<img data-asset="<key>" src="data:image/...;base64,...">`）内嵌高清彩图（用于情境导入“实景 ↔ 几何抽象”过渡或 `layout-j` 原型辨析），**严禁使用外部相对路径图片或遗漏已归档的情境彩图**；不改变学案题号、不额外强加未要求的总结页。
 2. **弹性并发编写 `chunk*.js`**：
    - $\le 8$ 页启动 `1～2` 个子智能体；常规课（10～18 页）启动 `3` 个子智能体（`chunk1`～`chunk3`）；18+ 页复杂课可拆为 `4～6` 个。
    - `chunk1` 开头必须声明 `window.COURSEWARE_BRAND`（$\le 15$ 字）、`window.COURSEWARE_TITLE`（$\le 15$ 字）、`window.COURSEWARE_PHASES`（必须为二维数组 `[['主标题', '副标题'], ...]`，每项主标题 $\le 7$ 字、副标题 $\le 10$ 字，非封面页 `phase` 索引从 `0` 开始；`stem` 文本必须用 `<p>...</p>` 包裹以命中 `30px` 大屏字号）及第 1 页 `cover: true` 标准封面（调用 `window.renderStandardCover`；标准封面已升级为**全幅宽版学术封面（无右侧定理徽章）**，全学期通用，无需再为每节课配置 `chapterTheme`）。
 3. **一键编译与全页面视觉检验**：
    ```bash
    python3 ~/.gemini/config/skills/math-interactive-courseware/scripts/compile_courseware.py \
-     --title "课题标题" --chunks chunk1.js chunk2.js chunk3.js --output "课题_动态讲解课件.html"
+     --title "课题标题" --chunks chunk1.js chunk2.js chunk3.js --output "课题_动态讲解课件.html" \
+     --spec "路径/spec.json"
    ```
+   若学案存在 `spec.json` 或 `.build/assets/<课时>/`，编译时**必须**传入 `--spec "路径/spec.json"` 或 `--assets-dir ".build/assets/<课时>/"`，启用情境彩图落位编译门禁。
    编译通过后，必须用无头浏览器（`1600×900`；若无 Python Playwright 可直接用本地 Chrome CDP + Node）遍历全页展开态并截图抽检，确认零控制台报错、零旧版 `.step` 卡片、零标题截断与溢出、零元素遮挡、题干为 `30px` 大屏字号且同步标注清晰无压线。
 
 ---

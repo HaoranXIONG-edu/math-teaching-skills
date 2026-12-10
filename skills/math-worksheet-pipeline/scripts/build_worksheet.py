@@ -21,6 +21,10 @@ spec 结构（字段全部可选，除 title / blocks）：
   "output": "输出.docx",                # 相对 spec 所在目录
   "footer": true,                       # 是否生成"第 X 页 共 X 页"
   "objectives": ["1. ……（重点）", "2. ……（难点）"],
+  "assets": {                           # 可选，Stage 0 归档的教材原生生活情境/原型图；登记后须在 blocks 中实际使用
+    "pavilion": "../assets/3.4/pavilion_intro.jpg",
+    "beehive": {"path": "../assets/3.4/beehive.png", "worksheet": "fig9_beehive.png"}
+  },
   "blocks": [ …… 见下方 BLOCK 说明 …… ]
 }
 
@@ -28,8 +32,8 @@ BLOCK 类型：
   {"type":"banner","index":1}                        # 一~四大板块矢量横幅（文本来自模板）
   {"type":"p","text":"…","after":60,"indent":0}      # 正文段，支持【bold:】【src:】【up:】等内联标记
   {"type":"opts","items":["A. …","B. …"]}            # 选项行，左缩进 340
-  {"type":"img","name":"fig1.png","height_cm":3.2,"caption":"图1","align":"right"}
-                                                     # 独立图，align 省缺 center，可取 right（贴右边界、左侧留白）
+  {"type":"img","name":"fig1.png","height_cm":3.2,"caption":"图1","align":"right","asset_key":"pavilion"}
+                                                     # 独立图，align 省缺 center，可取 right；asset_key 可选，关联 spec.assets
   {"type":"blank","n":5}                             # 作答留白（固定行高 26 pt）
   {"type":"qfig","lines":["题干…","（1）…"],"name":"fig2.png","height_cm":3.2,"blanks":2}
                                                      # 题干 + 右浮动图，全段落右缩进、高度不足自动补偿
@@ -113,8 +117,94 @@ class WorksheetBuilder:
         return p if os.path.isabs(p) else os.path.join(self.base_dir, p)
 
     def _fig(self, name):
-        return self._path(os.path.join(self.spec.get("fig_dir", "figs"), name)) \
-            if not os.path.isabs(name) else name
+        if os.path.isabs(name):
+            return name
+        cand = os.path.join(self.fig_dir, name)
+        if os.path.exists(cand):
+            return cand
+        alt = self._path(name)
+        if os.path.exists(alt):
+            return alt
+        return cand
+
+    def audit_assets(self):
+        """校验 spec.assets 归档的生活情境/原型图是否真实存在且已在学案 blocks 中落地使用。"""
+        assets = self.spec.get("assets")
+        if not assets:
+            return []
+        if not isinstance(assets, dict):
+            return ["spec.assets 格式错误：应为 dict（例如 {\"key\": \"../assets/.../img.png\"}）"]
+
+        used_paths = set()
+        used_basenames = set()
+        declared_keys = set()
+
+        def _record_fig(fig_name):
+            if not fig_name or not isinstance(fig_name, str):
+                return
+            used_basenames.add(os.path.basename(fig_name))
+            used_paths.add(os.path.normpath(os.path.abspath(self._fig(fig_name))))
+
+        for blk in self.spec.get("blocks", []):
+            if not isinstance(blk, dict):
+                continue
+            for field in ("asset_key", "asset"):
+                val = blk.get(field)
+                if isinstance(val, str) and val.strip():
+                    declared_keys.add(val.strip())
+            ak_list = blk.get("asset_keys")
+            if isinstance(ak_list, list):
+                for val in ak_list:
+                    if isinstance(val, str) and val.strip():
+                        declared_keys.add(val.strip())
+            btype = blk.get("type")
+            if btype in ("img", "qfig", "brain"):
+                _record_fig(blk.get("name"))
+            elif btype == "table":
+                for row in blk.get("rows", []):
+                    if isinstance(row, dict):
+                        _record_fig(row.get("fig"))
+
+        issues = []
+        for key, entry in assets.items():
+            if isinstance(entry, str):
+                raw_path = entry
+                ws_fig = None
+            elif isinstance(entry, dict):
+                raw_path = entry.get("path") or entry.get("src") or entry.get("file") or ""
+                ws_fig = entry.get("worksheet") or entry.get("print_fig")
+            else:
+                issues.append(f"资产 '{key}' 配置无效：应为路径字符串或包含 path 的对象")
+                continue
+
+            if not raw_path:
+                issues.append(f"资产 '{key}' 缺少文件路径")
+                continue
+
+            resolved = os.path.normpath(os.path.abspath(self._path(raw_path)))
+            if not os.path.isfile(resolved):
+                issues.append(f"资产 '{key}' 文件不存在: {resolved}")
+                continue
+
+            base_name = os.path.basename(resolved)
+            used = (
+                resolved in used_paths
+                or base_name in used_basenames
+                or key in declared_keys
+            )
+            if not used and isinstance(ws_fig, str) and ws_fig.strip():
+                ws_resolved = os.path.normpath(os.path.abspath(self._fig(ws_fig.strip())))
+                used = (
+                    ws_resolved in used_paths
+                    or os.path.basename(ws_fig.strip()) in used_basenames
+                )
+
+            if not used:
+                issues.append(
+                    f"资产 '{key}' ({raw_path}) 仅在 spec.assets 中归档，未在学案 blocks 中实际使用"
+                    f"（请直接插入该图，或在对应配图块标注 \"asset_key\": \"{key}\" 关联打印友好版配图）"
+                )
+        return issues
 
     def _fig_ratio(self, name):
         with Image.open(self._fig(name)) as im:
@@ -222,7 +312,8 @@ class WorksheetBuilder:
 
     # ------------------------------------------------------------ 基础段落
     def keep_next(self, paragraph):
-        paragraph.paragraph_format.keep_with_next = True
+        # 自由排版模式：默认不写入 <w:keepNext/>，避免手动分页或拖动时整段连环跳页
+        return
 
     def p(self, text, after=60, indent=None):
         return wb.add_para(self.doc, text, size_pt=10.5, after_twips=after, left_indent_twips=indent)
@@ -239,8 +330,8 @@ class WorksheetBuilder:
             sp = OxmlElement("w:spacing")
             sp.set(qn("w:before"), "0")
             sp.set(qn("w:after"), "0")
-            sp.set(qn("w:line"), str(BLANK_LINE_TWIPS))
-            sp.set(qn("w:lineRule"), "exact")
+            sp.set(qn("w:line"), "360")
+            sp.set(qn("w:lineRule"), "auto")
             pPr.append(sp)
             if keep and i < n - 1:
                 self.keep_next(p)
@@ -334,7 +425,7 @@ class WorksheetBuilder:
             p = self.doc.add_paragraph()
             deb.set_paragraph_spacing(p, before_twips=0, after_twips=60, line_twips=320)
             if idx == 0:
-                wb.add_right_floating_picture(p, self._fig(name), width_cm)
+                wb.add_right_floating_picture(p, self._fig(name), width_cm, printable_cm=self.printable_cm)
             if idx < len(lines) - 1:
                 self.keep_next(p)   # 仅多行题干内部防腰斩，不锁住后续作答空行
             deb.fill_rich_paragraph(p, line, size_pt=10.5)
@@ -356,7 +447,7 @@ class WorksheetBuilder:
             p.add_run(" ")
         if name:
             width_cm = self._fig_w(name, height_cm)
-            wb.add_right_floating_picture(p, self._fig(name), width_cm)
+            wb.add_right_floating_picture(p, self._fig(name), width_cm, printable_cm=self.printable_cm)
         deb.fill_rich_paragraph(p, text, size_pt=10.5)
         if blanks > 0:
             self.blank(blanks, keep=False)
@@ -364,12 +455,8 @@ class WorksheetBuilder:
 
     # ------------------------------------------------------------ 三栏表
     def _row_cant_split(self, tr):
-        trPr = tr.find(qn("w:trPr"))
-        if trPr is None:
-            trPr = OxmlElement("w:trPr")
-            tr.insert(0, trPr)
-        if trPr.find(qn("w:cantSplit")) is None:
-            trPr.append(OxmlElement("w:cantSplit"))
+        # 自由排版模式：不锁死 <w:cantSplit/>，允许教师在 Word/WPS 中自由调整表格分页
+        return
 
     def conclusion_table(self, rows, fig_h=2.6, cols=None):
         n = len(rows) + 1
@@ -443,12 +530,6 @@ class WorksheetBuilder:
         grid_el = tbl._tbl.find(qn("w:tblGrid"))
         for gc in grid_el.findall(qn("w:gridCol")):
             gc.set(qn("w:w"), str(int(round(wcm * 567))))
-        tblPr = tbl._tbl.tblPr
-        layout = OxmlElement("w:tblLayout")
-        layout.set(qn("w:type"), "fixed")
-        tblPr.insert_element_before(
-            layout, "w:tblCellMar", "w:tblLook", "w:tblCaption", "w:tblDescription", "w:tblPrChange"
-        )
         cell = tbl.cell(0, 0)
         cell.width = Cm(wcm)
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
@@ -484,12 +565,6 @@ class WorksheetBuilder:
         grid_el = tbl._tbl.find(qn("w:tblGrid"))
         for gc, wcm in zip(grid_el.findall(qn("w:gridCol")), col_w):
             gc.set(qn("w:w"), str(int(round(wcm * 567))))
-        tblPr = tbl._tbl.tblPr
-        layout = OxmlElement("w:tblLayout")
-        layout.set(qn("w:type"), "fixed")
-        tblPr.insert_element_before(
-            layout, "w:tblCellMar", "w:tblLook", "w:tblCaption", "w:tblDescription", "w:tblPrChange"
-        )
 
         for i, row in enumerate(rows):
             for j, val in enumerate(row):
@@ -526,10 +601,19 @@ class WorksheetBuilder:
         self._strip_char_indent(p_elem)
         return p_elem
 
+    def _clone_spacer_clean(self):
+        p_elem = self._clone("spacer", "")
+        pPr = p_elem.find(qn("w:pPr"))
+        if pPr is not None:
+            ind = pPr.find(qn("w:ind"))
+            if ind is not None:
+                pPr.remove(ind)
+        return p_elem
+
     def build_front_matter(self):
         spec = self.spec
         self._clone("title", spec.get("title", ""))
-        self._clone("spacer", "")
+        self._clone_spacer_clean()
         objectives = spec.get("objectives") or []
         if objectives:
             first = objectives[0]
@@ -546,7 +630,7 @@ class WorksheetBuilder:
             ind.attrib.clear()
             ind.set(qn("w:left"), "1200")
             ind.set(qn("w:firstLine"), "0")
-        self._clone("spacer", "")
+        self._clone_spacer_clean()
 
     def build_blocks(self):
         for i, blk in enumerate(self.spec.get("blocks", []), 1):
@@ -585,23 +669,12 @@ class WorksheetBuilder:
                 raise SystemExit(f"第 {i} 个 block 类型未知：{t}")
 
     def finalize(self):
-        """孤行控制 + 题干与紧随其后的图不拆页（TL-7）。"""
-        for p in self.doc.paragraphs:
-            if p.paragraph_format.widow_control is None:
-                p.paragraph_format.widow_control = True
-        body = self.doc.element.body
-        children = [c for c in body if c.tag != qn("w:sectPr")]
-        for cur, nxt in zip(children, children[1:]):
-            if cur.tag != qn("w:p") or nxt.tag != qn("w:p"):
-                continue
-            if nxt.find(".//" + qn("w:drawing")) is None:
-                continue
-            if cur.find(".//" + qn("w:drawing")) is not None:
-                continue
-            # 空段不设：否则"本题最后一个空行 + 下一题含图题干"会把两题连成一条 keep 链
-            if not Paragraph(cur, self.doc._body).text.strip():
-                continue
-            Paragraph(cur, self.doc._body).paragraph_format.keep_with_next = True
+        """自由排版收尾：清除 settings.xml 中残留的文档保护，不批量写入 widowControl / keepNext。"""
+        settings_el = getattr(self.doc.settings, "element", None)
+        if settings_el is not None:
+            for tag_name in ("documentProtection", "writeProtection"):
+                for el in list(settings_el.findall(qn(f"w:{tag_name}"))):
+                    settings_el.remove(el)
 
     def build(self, out_path):
         self.apply_page_setup()
@@ -615,6 +688,10 @@ class WorksheetBuilder:
             for name, h, t, d in self._compensations:
                 print(f"   [图高补偿] {name} 图高 {h} cm / 文字块 {t} cm / 补 {d} cm")
         audit = wb.run_preprint_audit(out_path)
+        asset_issues = self.audit_assets()
+        if asset_issues:
+            audit["issues"].extend(asset_issues)
+            audit["ok"] = (len(audit["issues"]) == 0)
         print(f"[门禁] ok={audit['ok']} 阻断={len(audit['issues'])} 警告={len(audit['warnings'])} "
               f"最大畸变={audit['max_distortion_pct']}%")
         for it in audit["issues"]:
