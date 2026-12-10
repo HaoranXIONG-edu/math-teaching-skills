@@ -1,6 +1,6 @@
 ---
 name: math-problem-explainer
-description: Use this skill whenever the user asks to create an HTML explanation page or interactive courseware for specific math exam problems, 压轴题, or student Q&A (试卷讲评 / 限时训练精讲 / 压轴题突破). Standalone from math-interactive-courseware (which is for .docx worksheet optimization and 40-minute full lessons). Builds with scripts/compile_explainer.py on the shared layers/ shell (step-by-step board, true-vector fullscreen diagram board, synced ink annotation), then must pass scripts/classroom_audit.mjs in a real browser before delivery.
+description: Use this skill whenever the user asks to create an HTML explanation page or interactive courseware for specific math exam problems, 压轴题, or student Q&A (试卷讲评 / 限时训练精讲 / 压轴题突破). Standalone from math-interactive-courseware (which builds 40-minute new-lesson courseware from a finalized worksheet). Builds with scripts/compile_explainer.py on the shared layers/ shell (step-by-step board, true-vector fullscreen diagram board, synced ink annotation), then must pass scripts/classroom_audit.mjs in a real browser before delivery.
 ---
 
 # 数学试题讲评交互式 HTML 课件生成规范（独立引擎版）
