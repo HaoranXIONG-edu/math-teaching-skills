@@ -5615,6 +5615,20 @@ window._pptFullBoardState = { open: false, tx: 0, ty: 0, scale: 1.15, cx: 800, c
     }
   };
 
+  // 画板打开时翻页笔/键盘的上一步、下一步：推进画板标注；越过首尾时只关闭画板，不翻页
+  window.stepPptFullBoard = function(dir) {
+    const board = document.getElementById('pptFullBoard');
+    if (!fb.open || !board || !board.classList.contains('open')) return false;
+    const slide = getActiveSlideObj();
+    const target = fb.step + dir;
+    if (!slide || typeof slide._renderScene !== 'function' || target < 0 || target > fb.maxStep) {
+      window.closePptFullBoard();
+      return true;
+    }
+    renderBoardStep(target);
+    return true;
+  };
+
   window.syncPptFullBoard = function() {
     const board = document.getElementById('pptFullBoard');
     if (!board || !board.classList.contains('open')) return;

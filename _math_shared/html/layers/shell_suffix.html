@@ -1574,6 +1574,7 @@ function stepWithinSlide(dir){
   return false;
 }
 function runRemoteAction(action, key){
+  if ((action === 'next' || action === 'prev') && window._pptFullBoardState?.open && window.stepPptFullBoard && window.stepPptFullBoard(action === 'next' ? 1 : -1)) return;
   if ((action === 'next' || action === 'prev') && !window._pptFullBoardState?.open && stepWithinSlide(action === 'next' ? 1 : -1)) return;
   if(action==='prev')stepSlide(-1);
   if(action==='next')stepSlide(1);
