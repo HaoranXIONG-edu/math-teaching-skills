@@ -5942,6 +5942,39 @@ window.createCoordCanvas = function(arg1 = {}, arg2, arg3) {
       els.push(`<polyline fill="none" stroke="${color}" stroke-width="1.5" points="${(vx + u1x).toFixed(1)},${(vy + u1y).toFixed(1)} ${(vx + u1x + u2x).toFixed(1)},${(vy + u1y + u2y).toFixed(1)} ${(vx + u2x).toFixed(1)},${(vy + u2y).toFixed(1)}"/>`);
       return this;
     },
+    /* 角弧：标角度（如 45°）时必须同时画角弧，指明是哪个角。弧画在 ∠P1-V-P2 的小于 180° 一侧 */
+    drawAngleArc(vertex, p1, p2, r = 22, color = '#dc2626', width = 2) {
+      const [vx, vy] = pt(vertex), [x1, y1] = pt(p1), [x2, y2] = pt(p2);
+      const a1 = Math.atan2(y1 - vy, x1 - vx), a2 = Math.atan2(y2 - vy, x2 - vx);
+      let d = a2 - a1; while (d <= -Math.PI) d += 2 * Math.PI; while (d > Math.PI) d -= 2 * Math.PI;
+      const sx0 = vx + r * Math.cos(a1), sy0 = vy + r * Math.sin(a1), sx1 = vx + r * Math.cos(a2), sy1 = vy + r * Math.sin(a2);
+      els.push(`<path class="angle-arc" d="M ${sx0.toFixed(1)} ${sy0.toFixed(1)} A ${r} ${r} 0 0 ${d > 0 ? 1 : 0} ${sx1.toFixed(1)} ${sy1.toFixed(1)}" fill="none" stroke="${color}" stroke-width="${width}"/>`);
+      return this;
+    },
+    /* 叠置分式标注：pre + 分子/分母 + post，如 drawFrac([x,y], {pre:'y=', num:'2', den:'9', post:'x²+1'})。
+       图中分式必须上下叠置，严禁写 'k/2'、'y=2/9x²+1' 这种斜杠分数。 */
+    drawFrac(mathPt, cfg = {}) {
+      const [sx, sy] = pt(mathPt);
+      const fs = cfg.fontSize || cfg.size || 20, ff = Math.round(fs * 0.85), col = cfg.color || '#1e293b';
+      const w = (s0, f) => String(s0 || '').replace(/\^\{?\d\}?|²|³/g, '2').length * f * 0.52;
+      const fmt = (s0, f) => window.svgAutoFormatText(String(s0 || ''), f);
+      const pre = cfg.pre || '', post = cfg.post || '';
+      const fw = Math.max(w(cfg.num, ff), w(cfg.den, ff)) + 6;
+      const total = w(pre, fs) + fw + w(post, fs);
+      let x = sx + (cfg.dx || 0);
+      const y = sy + (cfg.dy || 0);
+      const anchor = cfg.anchor || 'middle';
+      if (anchor === 'middle') x -= total / 2; else if (anchor === 'end') x -= total;
+      const T = (tx, ty, str, f, a) => `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="${f}" font-weight="${cfg.weight || 400}" fill="${col}" text-anchor="${a}" stroke="#ffffff" stroke-width="3.5" paint-order="stroke">${fmt(str, f)}</text>`;
+      if (pre) els.push(T(x, y + fs * 0.35, pre, fs, 'start'));
+      const fx = x + w(pre, fs);
+      els.push(`<line x1="${fx.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(fx + fw).toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.6"/>`);
+      els.push(T(fx + fw / 2, y - 4, cfg.num, ff, 'middle'));
+      els.push(T(fx + fw / 2, y + ff, cfg.den, ff, 'middle'));
+      if (post) els.push(T(fx + fw + 1, y + fs * 0.35, post, fs, 'start'));
+      textBoxes.push({ x: x + total / 2, y, w: total, h: fs * 2 });
+      return this;
+    },
     drawPoint(mathPt, cfg = {}) {
       const [sx, sy] = pt(mathPt);
       const r = cfg.r !== undefined ? cfg.r : 4.5;
@@ -6143,8 +6176,66 @@ window.formatInlineMathHTML = function(rawStr) {
   return fmtAtom(clean);
 };
 
+/* 字母统一斜体（rules/AGENTS.md 正斜体规范）：几何字母、变量一律斜体；
+   单位（数字后的 m、cm…）、函数名、判定缩写、选项字母（A．）保持正体。
+   只处理标签以外的文字；跳过实体、已在 <i>/<var> 里的字母，以及 <svg>/<code>/<script>/<style> 和 class 含 upright 的元素。
+   整页不转（如概率题里 A～D 是主题代号）：defineSlide 传 uprightLetters: true。单处不转：包 <span class="upright">。 */
+window.cwItalicizeLetters = (function() {
+  const ALWAYS_UPRIGHT = new Set(['cm', 'mm', 'km', 'kg', 'mg', 'mL', 'min', 'SAS', 'ASA', 'AAS', 'SSS', 'HL', 'Rt', 'sin', 'cos', 'tan', 'cot', 'log', 'ln', 'lg', 'max']);
+  const UNIT_AFTER_NUM = new Set(['m', 's', 'h', 'g', 'L']);
+  const SKIP_TAGS = new Set(['i', 'var', 'svg', 'code', 'script', 'style', 'math']);
+  return function(html) {
+    if (typeof html !== 'string' || !/[A-Za-z]/.test(html.replace(/<[^>]*>|&[a-zA-Z#0-9]+;/g, ''))) return html;
+    const stack = [];
+    let skip = 0;
+    return html.split(/(<[^>]*>)/).map(part => {
+      if (part.startsWith('<')) {
+        const m = part.match(/^<\s*(\/)?\s*([a-zA-Z0-9]+)/);
+        if (!m || /\/>$/.test(part)) return part;
+        const tag = m[2].toLowerCase();
+        if (m[1]) {
+          for (let k = stack.length - 1; k >= 0; k--) {
+            if (stack[k].tag === tag) { const gone = stack.splice(k); gone.forEach(g => { if (g.skip) skip--; }); break; }
+          }
+        } else if (!['br', 'img', 'hr', 'input', 'wbr'].includes(tag)) {
+          const isSkip = SKIP_TAGS.has(tag) || /class\s*=\s*["'][^"']*\bupright\b/.test(part);
+          stack.push({ tag, skip: isSkip });
+          if (isSkip) skip++;
+        }
+        return part;
+      }
+      if (skip > 0) return part;
+      return part.replace(/&[a-zA-Z]+;|&#\d+;|[A-Za-z]+/g, (w, off, str) => {
+        if (w.charAt(0) === '&') return w;
+        if (ALWAYS_UPRIGHT.has(w)) return w;
+        const before = str.slice(0, off), after = str.slice(off + w.length);
+        if (UNIT_AFTER_NUM.has(w) && /\d\)?$/.test(before)) return w;
+        if (/^[A-H]$/.test(w) && /^[．.、]/.test(after) && !/[A-Za-z∠△]$/.test(before)) return w;   // 选项字母 A．
+        return `<i class="m">${w}</i>`;
+      });
+    }).join('');
+  };
+})();
+
 window.defineSlide = function(cfg) {
   window.UNIT1_THEOREM_SLIDES = window.UNIT1_THEOREM_SLIDES || [];
+  if (cfg && !cfg.cover && !cfg.uprightLetters) {
+    const it = window.cwItalicizeLetters;
+    ['stem', 'fullStem', 'prompt'].forEach(k => { if (typeof cfg[k] === 'string') cfg[k] = it(cfg[k]); });
+    if (Array.isArray(cfg.steps)) {
+      cfg.steps = cfg.steps.map(st => {
+        if (typeof st === 'string') return it(st);
+        if (Array.isArray(st)) return st.map(x => typeof x === 'string' ? it(x) : x);
+        if (st && typeof st === 'object') {
+          const o = Object.assign({}, st);
+          ['html', 'body', 'text', 'comment'].forEach(k => { if (typeof o[k] === 'string') o[k] = it(o[k]); });
+          if (Array.isArray(o.cells)) o.cells = o.cells.map(x => typeof x === 'string' ? it(x) : x);
+          return o;
+        }
+        return st;
+      });
+    }
+  }
   window.UNIT1_SIMS = window.UNIT1_SIMS || {};
   if (cfg.cover) {
     window.UNIT1_THEOREM_SLIDES.push({
@@ -6257,6 +6348,7 @@ window.defineSlide = function(cfg) {
     cover: false,
     sim: simName,
     fullStem: cfg.fullStem || '',
+    uprightLetters: !!cfg.uprightLetters,
     /* 只写 renderBody 的页面：全屏画板从 renderBody 输出中取第一张 SVG，同样可以分步标注 */
     _renderScene: cfg.renderScene || (typeof cfg.renderBody === 'function' ? function(st, state, root) {
       const m = String(cfg.renderBody(st, state, root) || '').match(/<svg\b[\s\S]*?<\/svg>/);

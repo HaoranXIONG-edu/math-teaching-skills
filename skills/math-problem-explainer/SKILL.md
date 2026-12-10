@@ -29,7 +29,7 @@ description: Use this skill whenever the user asks to create an HTML explanation
      --title "课题标题" --chunks chunk1.js chunk2.js --output "课题_讲评课件.html"
    ```
    `compile_explainer.py` 与新授课课件的 `compile_courseware.py` 是同一个编译器（都链接到 `_math_shared/html/compile_courseware.py`），只是在本技能里换了个名字。
-   编译器会对每页每一步做静态审查（SVG 文字互相遮挡、矩形/椭圆压字、裸斜杠分数、裸 `√`、`data-ans` 引号、相似括号记号、填空步数越界等），并**一次列出全部问题**，以 `[FAIL] 编译期审查未通过：N 项问题` 开头、退出码 1。必须全部修完再重新编译，不要只修第一条。
+   编译器会对每页每一步做静态审查（SVG 文字互相遮挡、矩形/椭圆压字、裸斜杠分数、裸 `√`、`data-ans` 引号、相似括号记号、填空步数越界等），并**一次列出全部问题**，以 `[FAIL] 编译期审查未通过：N 项问题` 开头、退出码 1。必须全部修完再重新编译，不要只修第一条。审查不通过时**正式文件保持原样**，本次结果另存为 `<输出名>.failed.html`（只用来排查，不要拿去上课）；通过后正式文件才被替换，残留的 `.failed.html` 会自动删除。
 
 ---
 
@@ -73,27 +73,28 @@ description: Use this skill whenever the user asks to create an HTML explanation
      // const T = [10/3, 80/36];          // ❌ 手算出错，点画在曲线外
      ```
    - 讲解里出现的分母、根号下的式子，要检查是否存在使其为 0 或为负的取值（如 $t=3$ 时 $BP=0$），需要排除时在板书里写出来。
-2. **教材标点与像素级防漂移锚定**：几何多边形顶点、交点、垂足（含动点 `F`）**全图零圆点**，优先使用 `cv.labelPoint(pt, label, { color, fontSize: 20 })`（自动沿最大空白张角扇区在恒定像素半径处落字），或用 `cv.drawText(pt, label, { dx, dy, color, fontSize: 20, weight: 400 })` 传**真实顶点坐标 + 像素偏移 `dx/dy`**（必须显式传 `weight: 400`，严禁默认 `700` 粗笨字体；**严禁通过手算修改数学坐标来偏移标签**，否则视野缩放时会压线或漂移；编译期会对偏移 `>36px` 报 `LABEL-DRIFT`）。仅函数图表格采样点保留精致小圆点（`r: 3.5~4.5`）。
+2. **教材标点与像素级防漂移锚定**：几何多边形顶点、交点、垂足（含动点 `F`）**全图零圆点**，优先使用 `cv.labelPoint(pt, label, { color, fontSize: 20 })`（自动沿最大空白张角扇区在恒定像素半径处落字），或用 `cv.drawText(pt, label, { dx, dy, color, fontSize: 20, weight: 400 })` 传**真实顶点坐标 + 像素偏移 `dx/dy`**（必须显式传 `weight: 400`，严禁默认 `700` 粗笨字体；**严禁通过手算修改数学坐标来偏移标签**，否则视野缩放时会压线或漂移；编译期会对偏移 `>36px` 报 `LABEL-DRIFT`）。**函数解析式、直线方程、坐标等长标签同样适用**：锚点取在所标的那条线或那个点上（如直线上一点），只用小偏移贴着它放，标签离对象超过 36px 也报 `LABEL-DRIFT`，不能把 `y=x+3` 放在空白处让学生猜标的是哪条线。仅函数图表格采样点保留精致小圆点（`r: 3.5~4.5`）。
 3. **线宽层级与 `step = 0` 纯黑白**：
    - 主图形轮廓线统一 `color: '#000000', width: 2.0`；辅助虚线 `width: 1.35~1.4, dash: '5,4'`。
    - **`step = 0` 严禁渲染 `svgLegendBar`、辅助线、直角标、彩色高亮线或相似色块**，必须是教材黑白原题印刷风。
    - `step >= 1` 再叠加红/蓝辅助虚线、柔和半透明色块（`0.09~0.10`）、直角标 `cv.drawRightAngle`、等长记号 `window.drawTickMarks`、数字角 `window.svgNumberedAngle` 与 `svgLegendBar`。
-4. **标签不压线、不互相遮挡**：所有顶点字母和坐标标签放在图形外侧留白处，绝不压线或被辅助线穿过。两个标签靠近时（如 $P(2,0)$ 与 $B(3,0)$、坐标轴名 $x(\mathrm{m})$ 与端点坐标），把其中一个移到另一侧，或只留字母、坐标写进左栏。编译器和验收脚本都会报遮挡。
-5. **图中数学排版**（`svgAutoFormatText` 自动处理，按下列写法输入即可）：
-   - 数字分数直接写 `51/20`、`(2,5/2)`、`x=10/3`，会自动排成上下叠置的竖式分数。含字母的分式（如 $\frac{4}{3}(4-x)$）用 `window.svgFoLabel()` 嵌 `.fraction` HTML。
+4. **标角度必须画角弧**：图中写 `45°`、`∠1` 这类角标注时，必须同时用 `cv.drawAngleArc(顶点, 边上一点, 另一边上一点, r)` 画出角弧（自动画在小于 180° 的一侧；要弧和编号一起画可用 `window.svgNumberedAngle`），角度数字放在角平分线方向、弧外侧。只写数字不画弧，学生分不清标的是哪个角。
+5. **标签不压线、不互相遮挡**：所有顶点字母和坐标标签放在图形外侧留白处，绝不压线或被辅助线穿过。两个标签靠近时（如 $P(2,0)$ 与 $B(3,0)$、坐标轴名 $x(\mathrm{m})$ 与端点坐标），把其中一个移到另一侧，或只留字母、坐标写进左栏。编译器和验收脚本都会报遮挡。
+6. **图中数学排版**（`svgAutoFormatText` 自动处理，按下列写法输入即可）：
+   - 数字分数直接写 `51/20`、`(2,5/2)`、`x=10/3`，会自动排成上下叠置的竖式分数（字号较小，只适合坐标和数值）。**含字母的分数、函数解析式里的系数分数**一律用 `cv.drawFrac(点, { pre, num, den, post, dx, dy, fontSize, color, anchor })`，如 `cv.drawFrac(pt, { pre: 'y=', num: '2', den: '9', post: 'x²+1' })`、`cv.drawFrac(pt, { num: 'k', den: '2' })`。图中文字残留 `k/2`、`a/b` 这类斜杠分数时编译报 `BARE SLASH FRACTION`（速度单位 `m/s`、`km/h` 除外）。`drawText` 不认 `\frac`，不要往里写 LaTeX。
    - 下标写 `y_max`、`x_{12}`，会自动排成下标；也可直接用 `x₁`。上标在图中用 Unicode 上标字符（`x²`），不要写 `x^2`（HTML 板书里仍按第四节第 4 条写 `<sup>2</sup>`）。
    - 负号写 `-` 或 `−` 都可以，会统一成标准减号 `−`；负分数 `−2/3` 的负号自动放在分数线前。
    - 根号写 `√(x+1)` 或 `√3`，自动带顶线。
-6. **图中字号**：刻度数字和标签在 1920 宽投影上不小于 16px，验收脚本会按实际渲染尺寸检查。
-7. **图例条显式类型**：`window.svgLegendBar([...])` 每项**必须显式指定 `type: 'line' | 'dash' | 'dot' | 'angle' | 'tri'`**（省略 `type` 会全部变成 `∠` 图标）。
-8. **函数图等比例**：横纵坐标量纲悬殊时，将纵坐标按比例缩放（如 `y / 15`）传入 `equalAspect: true` 画布，并手动绘制真实刻度标签，杜绝椭圆变形或 `NON-EQUAL-ASPECT` 报错。
+7. **图中字号**：刻度数字和标签在 1920 宽投影上不小于 16px，验收脚本会按实际渲染尺寸检查。
+8. **图例条显式类型**：`window.svgLegendBar([...])` 每项**必须显式指定 `type: 'line' | 'dash' | 'dot' | 'angle' | 'tri'`**（省略 `type` 会全部变成 `∠` 图标）。
+9. **函数图等比例**：横纵坐标量纲悬殊时，将纵坐标按比例缩放（如 `y / 15`）传入 `equalAspect: true` 画布，并手动绘制真实刻度标签，杜绝椭圆变形或 `NON-EQUAL-ASPECT` 报错。
 
 ---
 
 ## 四、文字排版与公式避坑
 
 1. **中西文零空格**：中文与字母、数字、运算符、单位之间严禁加空格；严禁出现“秒杀”、“秒得”、“大招”等口语。
-2. **变量一律斜体**：正文变量用 `<i class="m">x</i>`（或 `<var>`，两者都是 Times New Roman 真斜体）。`data-ans` 里的字母变量由壳子自动转斜体；数字后的单位（`0.3m`）、函数名（`sin`）、判定缩写（`SAS`）和单独的选项字母（`A`～`D`）保持正体，无需手动处理。
+2. **变量一律斜体（壳子自动处理）**：`stem`、`fullStem`、`prompt` 和 `steps` 里的拉丁字母由壳子自动转成 Times New Roman 斜体，直接写 `AB=2`、`∠ABE`、`y=ax²+1` 即可，`data-ans` 同样自动处理。以下保持正体，也无需手动处理：数字后的单位（`0.3m`、`5cm`）、函数名（`sin`、`log`）、判定缩写（`SAS`、`HL`）、单独的选项字母（`A．`）。需要正体时：个别字母包 `<span class="upright">A</span>`；整页都是代号而不是变量（如概率题的卡片 `A`～`D`）时，`defineSlide` 传 `uprightLetters: true`。验收脚本会扫描板书和题干，列出仍是正体的字母。
 3. **根号内上标**：因 `.sqrt > span` 为 `inline-flex`，根号内含上标时**必须**包裹 `<span style="display:inline;">`，否则 `<sup>2</sup>` 会失效平齐。例如 `5<sup>2</sup>−4<sup>2</sup>` 写为：
    `<span class="sqrt"><span class="num"><span style="display:inline;">5<sup>2</sup>−4<sup>2</sup></span></span></span>`
 4. **`data-ans` 单引号与平方写法**：`data-ans` 内含 HTML 时必须用单引号 `data-ans='...'`；平方统一写 `<sup>2</sup>`（禁止裸 Unicode `²`，否则回填会丢失）。

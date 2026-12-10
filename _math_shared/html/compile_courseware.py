@@ -108,9 +108,15 @@ def main():
     full_html = prefix + "\n" + joined_chunks + "\n\n" + suffix
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
-    with open(args.output, "w", encoding="utf-8") as f:
-        f.write(full_html)
-    print(f"[OK] Wrote {args.output} ({len(full_html.encode('utf-8'))} bytes)")
+    # 审查全部通过后才写正式文件；失败时正式文件保持原样，本次结果另存为 *.failed.html 供排查
+    failed_path = os.path.splitext(os.path.abspath(args.output))[0] + ".failed.html"
+
+    def fail_and_exit(msg):
+        print(msg, file=sys.stderr)
+        with open(failed_path, "w", encoding="utf-8") as ff:
+            ff.write(full_html)
+        print(f"[FAIL] 正式文件未改动：{args.output}\n       本次编译结果另存为：{failed_path}（仅供排查，不要拿去上课）", file=sys.stderr)
+        sys.exit(1)
 
     scripts = re.findall(r"<script[^>]*>(.*?)</script>", full_html, flags=re.S)
     for idx, sc in enumerate(scripts):
@@ -120,7 +126,7 @@ def main():
         res = run_js_check(tpath, is_syntax_only=True)
         os.unlink(tpath)
         if res.returncode != 0:
-            raise RuntimeError(f"JS syntax error in script block {idx}: {res.stderr}")
+            fail_and_exit(f"[FAIL] JS syntax error in script block {idx}: {res.stderr}")
     print("[OK] JavaScript syntax check passed (0 errors)")
 
     # Automated runtime simulation & DOM wrapper audit across all slides (steps 0..4)
@@ -429,8 +435,13 @@ for (var idx = 0; idx < slides.length; idx++) {
         var fsize = sm ? parseFloat(sm[1]) : 14;
         var raw = tInner.replace(/<[^>]+>/g, "").replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&").replace(/\\s+/g, " ").trim();
         if (!raw) continue;
-        if (/(?:[A-Za-z]{1,4}\\s*=\\s*|:\\s*)\\d+\\/\\d+(?:\\([^)]+\\))?|\\(\\s*\\d+[A-Za-z0-9_+\\-\\s]*\\)\\/\\d+|\\b\\d+\\/\\d+\\s*\\([A-Za-z0-9_+\\-\\s]+\\)/.test(raw)) {
-          __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") BARE SLASH FRACTION IN SVG TEXT: Found literal single-line slash equation '" + raw + "'. In dynamic courseware, all geometry/algebra fraction labels MUST be rendered using window.svgFoLabel() with standard 2D stacked .fraction HTML layout instead of raw single-line slashes (e.g. '4/3(4-x)')!");
+        var __slashHits = (raw.match(/[A-Za-z0-9²³)]+\\s*\\/\\s*[A-Za-z0-9(]+/g) || []).filter(function(h) {
+          var pr = h.split("/"), a = pr[0].trim().replace(/^[\\d.]+/, ""), b = pr[1].trim();
+          var unit = /^(?:km|cm|mm|m|s|h|min|g|kg|L|mL|t)$/;
+          return !(unit.test(a) && unit.test(b));
+        });
+        if (__slashHits.length) {
+          __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") BARE SLASH FRACTION IN SVG TEXT: 图中文字 '" + raw + "' 含斜杠分数 " + __slashHits.join("、") + "。图中分式必须上下叠置：用 cv.drawFrac(pt, {pre, num, den, post})，不要写 'k/2'、'y=2/9x²+1'。");
         }
         var tw = 0;
         for (var ci = 0; ci < raw.length; ci++) {
@@ -612,6 +623,13 @@ for (var idx = 0; idx < slides.length; idx++) {
           if (driftPx > 36) {
             __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") LABEL-DRIFT: 顶点标注 '" + gtItem.raw + "' 距离真实锚点 " + driftPx.toFixed(0) + "px (>36px)，请缩小 dx/dy 或改用 labelPoint！");
           }
+        } else if (!isNaN(gtItem.ax) && !isNaN(gtItem.ay)) {
+          /* 长标签（坐标、解析式等）：量锚点到文字框的最近距离。锚点应取在所标的点或线上 */
+          var bdx = Math.max(gtItem.x1 - gtItem.ax, 0, gtItem.ax - gtItem.x2), bdy = Math.max(gtItem.y1 - gtItem.ay, 0, gtItem.ay - gtItem.y2);
+          var boxDrift = Math.hypot(bdx, bdy);
+          if (boxDrift > 36) {
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") LABEL-DRIFT: 标注 '" + gtItem.raw + "' 离所标的点/线 " + boxDrift.toFixed(0) + "px (>36px)，读者看不出它标的是哪里。锚点取在所标对象上，再用小的 dx/dy 偏开！");
+          }
         }
         for (var gsi = 0; gsi < geoShapes.length; gsi++) {
           if (geoShapes[gsi].hit(gtItem)) {
@@ -675,9 +693,14 @@ return "Runtime, 1-to-1 Step Consistency & Zero-Occlusion SVG audit passed (" + 
         os.unlink(rpath)
         if rres.returncode != 0:
             m = re.search(r"Error: ([\s\S]*?)(?:\n\s+at |\Z)", rres.stderr)
-            print("[FAIL] 编译期审查未通过：" + (m.group(1).strip() if m else rres.stderr), file=sys.stderr)
-            sys.exit(1)
+            fail_and_exit("[FAIL] 编译期审查未通过：" + (m.group(1).strip() if m else rres.stderr))
         print(f"[OK] {rres.stdout.strip()}")
+
+    with open(args.output, "w", encoding="utf-8") as f:
+        f.write(full_html)
+    if os.path.exists(failed_path):
+        os.remove(failed_path)
+    print(f"[OK] Wrote {args.output} ({len(full_html.encode('utf-8'))} bytes)")
 
 if __name__ == "__main__":
     main()
