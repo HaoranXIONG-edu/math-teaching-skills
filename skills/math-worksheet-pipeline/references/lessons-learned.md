@@ -342,6 +342,7 @@
 
 ### 4. 环境
 - **坑 34：技能脚本可能被并发会话同时修改。** 本轮 `img()` 的签名在两次读取之间被另一会话加了 `align` 参数，导致字符串替换失败、`NameError`。改动技能脚本前先 `diff` 两份副本（`~/.workbuddy/skills/` 与 `~/.gemini/config/skills/`），改完立即同步并核对 md5。
+  > 现状（2026-12）：技能已统一收进 `math-teaching-skills` 仓库，`install.sh` 用软链接部署，本机只有一份真源，不再需要手动同步两份副本；改脚本前先 `git status` / `git pull`，改完走 PR。
 
 ---
 

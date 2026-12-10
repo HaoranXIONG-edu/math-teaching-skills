@@ -22,13 +22,12 @@ import tempfile
 import zipfile
 from lxml import etree
 
-# Import LaTeX -> OMML / Auto-Tokenizer from docx_exam_builder.py
-sys.path.insert(0, os.path.expanduser("~/.gemini/config/plugins/polya-math-diagram/skills/math-exam-to-word/scripts"))
-import docx_exam_builder as deb
-
-# Import WMF GDI -> LaTeX decoder from inspect_docx_worksheet.py
+# docx_exam_builder.py (LaTeX -> OMML / Auto-Tokenizer) and inspect_docx_worksheet.py
+# (WMF GDI -> LaTeX decoder) sit next to this file, both in _math_shared/word/ and in
+# every skill's scripts/ folder that links to it.
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
+import docx_exam_builder as deb
 import inspect_docx_worksheet as insp
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
