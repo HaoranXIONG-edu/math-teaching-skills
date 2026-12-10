@@ -56,6 +56,7 @@ const setStep = s => page.evaluate(s => {
 }, s);
 
 // ---------- 逐页逐步 ----------
+const fills = [];   // 每页板书占用比例，循环后检查“同一题相邻两页都偏空”
 for (let i = 0; i < total; i++) {
   await page.evaluate(i => go(i), i);
   await page.waitForTimeout(120);
@@ -81,6 +82,9 @@ for (let i = 0; i < total; i++) {
       const last = [...lines.querySelectorAll('.ppt-ex-line:not(.is-hidden)')].pop();
       out.below = last ? Math.round((last.getBoundingClientRect().bottom - host.getBoundingClientRect().bottom) / k) : 0;
       out.zoom = Number(lines.dataset.fitZoom || 1);
+      // 板书占用比例：最后一行底边到板书顶端 / 板书可用高度（用于提示同一题相邻两页可以合并）
+      const top = lines.getBoundingClientRect().top, hb = host.getBoundingClientRect().bottom;
+      out.fill = last && hb > top ? (last.getBoundingClientRect().bottom - top) / (hb - top) : 0;
     }
     const tiny = [];
     document.querySelectorAll('#content .ppt-ex-media svg').forEach(svg => {
@@ -118,6 +122,7 @@ for (let i = 0; i < total; i++) {
     out.literal = [...document.querySelectorAll('#content .ppt-ex-media svg text')].map(t => t.textContent).filter(s => /_[A-Za-z0-9{]/.test(s)).slice(0, 3);
     return out;
   }, { MIN_SVG_PX });
+  fills.push({ i, where, phase: await page.evaluate(() => window.cwRuntime.currentSlide.phase), fill: m.fill });
   if (m.below > 4) add('ERROR', where, `最后一步板书超出画面底部 ${m.below}px（拆页或精简行数）`);
   if (m.zoom && m.zoom < MIN_FIT_ZOOM) add('WARN', where, `板书已自动缩小到 ${Math.round(m.zoom * 100)}%：内容偏多，后排可能看不清，建议拆页`);
   if (m.unfilled) add('ERROR', where, `最后一步仍有 ${m.unfilled} 个填空没有回填（data-step 超过最大步数？）`);
@@ -138,6 +143,14 @@ for (let i = 0; i < total; i++) {
   });
   if (xl > 4) add('ERROR', where, `“特大”字号下最后一步超出画面 ${xl}px`);
   await page.evaluate(() => { document.body.dataset.fontScale = 'normal'; window.cwFitPptLines && window.cwFitPptLines(document.querySelector('#content')); });
+}
+
+// ---------- 页面密度：同一题相邻两页合起来放得下，就提示合并（按实际行高判断，不按步数） ----------
+const MERGE_FILL = 0.9;
+for (let j = 0; j + 1 < fills.length; j++) {
+  const a = fills[j], b = fills[j + 1];
+  if (!a.fill || !b.fill || a.phase !== b.phase || b.i !== a.i + 1) continue;
+  if (a.fill + b.fill <= MERGE_FILL) add('WARN', `${a.where} + ${b.where.slice(0, 3)}`, `同一题相邻两页板书分别只占 ${Math.round(a.fill * 100)}% 和 ${Math.round(b.fill * 100)}%，合起来一页放得下，建议合并以减少翻页（两页的图无法共用时可保留）`);
 }
 
 // ---------- 课堂交互冒烟 ----------
@@ -166,6 +179,18 @@ if (firstStepped >= 0) {
     return r;
   });
   if (fb && !fb.label.startsWith(`标注 ${fb.step}/`)) add('ERROR', '交互', `全屏画板没有跟随当前步骤：页面第 ${fb.step} 步，画板显示“${fb.label}”`);
+
+  // 全屏画板里打开批注：画板中央的点必须落在批注画布上，否则笔迹写不上去
+  const fbInk = await page.evaluate(() => {
+    const btn = document.querySelector('#content .ppt-board-open-btn'); if (!btn) return null;
+    btn.click(); document.getElementById('pen').click();
+    const r = document.getElementById('pptFbViewport').getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const res = hit ? (hit.id || hit.tagName.toLowerCase()) : 'null';
+    document.getElementById('pen').click(); document.getElementById('pptFullBoard').classList.contains('open') && document.getElementById('pptFbClose').click();
+    return res;
+  });
+  if (fbInk && fbInk !== 'penLayer') add('ERROR', '交互', `全屏画板里打开批注后，笔落在“${fbInk}”上而不是批注画布，写不上字（检查 #penLayer 的 z-index）`);
 
   // 插入临时白板后，画板仍显示本页的图
   const wb = await page.evaluate(i => {
