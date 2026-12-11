@@ -1741,39 +1741,47 @@ initFloatingInk();
 (function setupEraserTools(){
  const st=document.createElement('style');
  st.textContent=`
-#eraserRing{position:fixed;left:0;top:0;z-index:40;pointer-events:none;border-radius:50%;border:2px dashed #334155;background:rgba(255,255,255,.28);box-shadow:0 0 0 1.5px rgba(255,255,255,.85);transform:translate(-50%,-50%);display:none}
+#eraserRing{position:fixed;left:0;top:0;z-index:40;pointer-events:none;border-radius:50%;border:2px dashed #334155;background:rgba(255,255,255,.28);box-shadow:0 0 0 1.5px rgba(255,255,255,.85);display:none;will-change:transform;contain:layout style}
 #eraserRing.erasing{border-style:solid;border-color:#dc2626;background:rgba(220,38,38,.10)}
 #eraserRing.preview{transition:opacity .35s ease}
 #eraserRing .er-ring-tip{position:absolute;left:50%;top:100%;transform:translate(-50%,6px);font:700 13px/1 "Microsoft YaHei",sans-serif;color:#334155;background:#fff;padding:4px 8px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 8px rgba(15,23,42,.18)}
 #penLayer.eraser-ring-on{cursor:none!important}
-#eraserSizePopover .er-swipe{position:relative;width:200px;height:34px;margin-left:6px;border-radius:17px;background:rgba(220,38,38,.22);border:1.5px solid rgba(252,165,165,.55);overflow:hidden;touch-action:none;user-select:none}
-#eraserSizePopover .er-swipe-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(220,38,38,.55)}
-#eraserSizePopover .er-swipe-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-left:26px;font-size:13px;font-weight:700;color:#fecaca;letter-spacing:1px;pointer-events:none}
-#eraserSizePopover .er-swipe-knob{position:absolute;left:2px;top:2px;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;border:0;background:#fff;color:#dc2626;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,.3)}
-#eraserSizePopover .er-swipe.done{background:rgba(22,163,74,.35);border-color:#86efac}
-#eraserSizePopover .er-swipe.done .er-swipe-text{color:#dcfce7}`;
+#eraserSizePopover .er-swipe{position:relative;flex:none;width:250px;height:44px;margin-left:8px;border-radius:22px;background:#7f1d1d;border:2px solid #f87171;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}#eraserSizePopover .er-swipe-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#dc2626}#eraserSizePopover .er-swipe-text{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-left:40px;font-size:16px;font-weight:700;color:#fff;letter-spacing:1px;pointer-events:none;white-space:nowrap}body #inkToolbar #eraserSizePopover .er-swipe-knob{position:absolute;left:3px;top:3px;box-sizing:border-box;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:0!important;margin:0;border-radius:50%!important;border:0;background:#fff;color:#dc2626;font-size:20px!important;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center;cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,.35);touch-action:none;will-change:transform}#eraserSizePopover .er-swipe.dragging,#eraserSizePopover .er-swipe.dragging .er-swipe-knob{cursor:grabbing}#eraserSizePopover .er-swipe.armed{border-color:#fde68a}#eraserSizePopover .er-swipe.armed .er-swipe-text,#eraserSizePopover .er-swipe.done .er-swipe-text{padding-left:0;padding-right:40px}#eraserSizePopover .er-swipe.done{background:#166534;border-color:#86efac}#eraserSizePopover .er-swipe.done .er-swipe-fill{background:#16a34a}`;
  document.head.append(st);
 
  /* ---- ① 擦除范围圈：直径 = 实际擦除线宽（size×5.2，页面坐标）× 画布在屏幕上的缩放 ---- */
  const ring=document.createElement('div');ring.id='eraserRing';ring.setAttribute('aria-hidden','true');document.body.append(ring);
  const eraserDiameter=()=>inkSettings.size*5.2*canvas.getBoundingClientRect().width/INK_STAGE_W;
  const eraserActive=()=>penOn&&inkSettings.tool==='eraser';
- let previewTimer=0;
- function placeRing(x,y){const d=eraserDiameter();ring.style.width=ring.style.height=d+'px';ring.style.left=x+'px';ring.style.top=y+'px';}
- function hideRing(){ring.style.display='none';ring.classList.remove('erasing');canvas.classList.remove('eraser-ring-on');}
- function onMove(e){
-  if(!eraserActive()){hideRing();return;}
-  clearTimeout(previewTimer);ring.classList.remove('preview');ring.style.opacity='1';ring.innerHTML='';
-  placeRing(e.clientX,e.clientY);ring.style.display='block';canvas.classList.add('eraser-ring-on');
+ /* 每次移动只记坐标，下一帧再挪圈；圈的直径缓存，窗口或橡皮大小变了才重新测量。
+    以前每个 pointermove 都读 getBoundingClientRect 又改 left/top，整页布局每次都重算，Windows 触屏上橡皮明显拖后 */
+ let previewTimer=0,ringD=0,ringDirty=true,ringX=0,ringY=0,ringRaf=0,ringShown=false;
+ const markRingDirty=()=>{ringDirty=true;};
+ function placeRing(x,y){
+  if(ringDirty){ringD=eraserDiameter();ring.style.width=ring.style.height=ringD+'px';ringDirty=false;}
+  ring.style.transform=`translate3d(${x-ringD/2}px,${y-ringD/2}px,0)`;
  }
- canvas.addEventListener('pointermove',onMove);
+ function hideRing(){if(ringRaf){cancelAnimationFrame(ringRaf);ringRaf=0;}ringShown=false;ring.style.display='none';ring.classList.remove('erasing');canvas.classList.remove('eraser-ring-on');}
+ function onMove(e){
+  if(!eraserActive()){if(ringShown||ring.style.display!=='none')hideRing();return;}
+  ringX=e.clientX;ringY=e.clientY;
+  if(!ringShown){
+   clearTimeout(previewTimer);ring.classList.remove('preview');ring.style.opacity='1';ring.innerHTML='';
+   placeRing(ringX,ringY);ring.style.display='block';canvas.classList.add('eraser-ring-on');ringShown=true;return;
+  }
+  if(!ringRaf)ringRaf=requestAnimationFrame(()=>{ringRaf=0;if(ringShown)placeRing(ringX,ringY);});
+ }
+ canvas.addEventListener('pointermove',onMove,{passive:true});
  canvas.addEventListener('pointerdown',e=>{onMove(e);if(eraserActive())ring.classList.add('erasing');});
  window.addEventListener('pointerup',()=>ring.classList.remove('erasing'));
+ window.addEventListener('resize',markRingDirty);
+ document.addEventListener('fullscreenchange',markRingDirty);
  canvas.addEventListener('pointerleave',hideRing);
  canvas.addEventListener('pointercancel',hideRing);
  /* 切换橡皮大小时，在画面中央预览一下新的擦除范围 */
  function previewRing(){
   if(!eraserActive())return;
+  markRingDirty();hideRing();
   const r=canvas.getBoundingClientRect();
   placeRing(r.left+r.width/2,r.top+r.height/2);
   ring.innerHTML='<span class="er-ring-tip">擦除范围</span>';
@@ -1781,31 +1789,49 @@ initFloatingInk();
   clearTimeout(previewTimer);
   previewTimer=setTimeout(()=>{ring.style.opacity='0';previewTimer=setTimeout(()=>{if(ring.classList.contains('preview')){hideRing();ring.classList.remove('preview');ring.innerHTML='';}},380);},900);
  }
- document.addEventListener('click',e=>{if(e.target.closest('#eraserSizePopover .er-opt'))setTimeout(previewRing,0);if(e.target.closest('[data-ink-tool]')&&inkSettings.tool!=='eraser')hideRing();});
+ document.addEventListener('click',e=>{if(e.target.closest('#eraserSizePopover .er-opt, [data-ink-tool]'))markRingDirty();if(e.target.closest('#eraserSizePopover .er-opt'))setTimeout(previewRing,0);if(e.target.closest('[data-ink-tool]')&&inkSettings.tool!=='eraser')hideRing();});
  $('#inkSize')?.addEventListener('input',()=>setTimeout(previewRing,0));
 
- /* ---- ② 滑动清屏：把圆钮拖到最右端才清空本页（防误触，可撤销） ---- */
+ /* ---- ② 滑动清屏：整条滑槽都能按住往右拖，过 85% 提示“松手即清屏”，松手才清空本页（防误触，可撤销） ---- */
  const pop=document.getElementById('eraserSizePopover');
  if(!pop)return;
- const sw=document.createElement('div');sw.className='er-swipe';
- sw.innerHTML='<div class="er-swipe-fill"></div><div class="er-swipe-text">滑动清屏 ›››</div><button type="button" class="er-swipe-knob" role="slider" aria-label="向右滑到底，清空本页全部批注（可撤销）" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="向右滑到底：清空本页批注（可撤销）">›</button>';
+ const sw=document.createElement('div');sw.className='er-swipe';sw.title='按住往右拖到底，松手清空本页批注（可撤销）';
+ const SW_IDLE='向右滑动 清屏',SW_ARMED='松手即清屏';
+ sw.innerHTML='<div class="er-swipe-fill"></div><div class="er-swipe-text">'+SW_IDLE+'</div><button type="button" class="er-swipe-knob" role="slider" aria-label="向右滑到底，清空本页全部批注（可撤销）" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">›</button>';
  pop.append(sw);
  const knob=sw.querySelector('.er-swipe-knob'),fill=sw.querySelector('.er-swipe-fill'),txt=sw.querySelector('.er-swipe-text');
- let dragX=null,pos=0;
- const maxPos=()=>sw.clientWidth-knob.offsetWidth-4;
- function setPos(p,anim){pos=Math.max(0,Math.min(maxPos(),p));knob.style.transition=fill.style.transition=anim?'transform .25s ease, width .25s ease':'none';knob.style.transform=`translateX(${pos}px)`;fill.style.width=(pos+knob.offsetWidth/2+2)+'px';knob.setAttribute('aria-valuenow',String(Math.round(pos/maxPos()*100)));}
+ const ARM=0.85;
+ let dragX=null,dragId=null,pos=0,busy=false;
+ const maxPos=()=>sw.clientWidth-knob.offsetWidth-6;
+ function setPos(p,anim){
+  const m=maxPos();pos=Math.max(0,Math.min(m,p));
+  knob.style.transition=fill.style.transition=anim?'transform .22s ease, width .22s ease':'none';
+  knob.style.transform=`translateX(${pos}px)`;fill.style.width=(pos+knob.offsetWidth/2+3)+'px';
+  knob.setAttribute('aria-valuenow',String(Math.round(pos/m*100)));
+  const armed=pos>=m*ARM;
+  if(armed!==sw.classList.contains('armed')){sw.classList.toggle('armed',armed);if(!busy)txt.textContent=armed?SW_ARMED:SW_IDLE;}
+ }
  function doClear(){
+  busy=true;
   const had=inkPage().strokes.length>0;
   if(had){clearPen();toast('已清空本页批注，可点“撤销”恢复');}else toast('本页没有批注');
-  sw.classList.add('done');txt.textContent=had?'✓ 已清屏':'本页没有批注';
-  setTimeout(()=>{sw.classList.remove('done');txt.textContent='滑动清屏 ›››';setPos(0,true);},900);
+  sw.classList.remove('armed');sw.classList.add('done');txt.textContent=had?'✓ 已清屏（可撤销）':'本页没有批注';
+  setTimeout(()=>{sw.classList.remove('done');busy=false;txt.textContent=SW_IDLE;setPos(0,true);},1100);
  }
- knob.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();dragX=e.clientX-pos;knob.setPointerCapture(e.pointerId);knob.style.cursor='grabbing';});
- knob.addEventListener('pointermove',e=>{if(dragX===null)return;setPos(e.clientX-dragX,false);});
- const end=e=>{if(dragX===null)return;dragX=null;knob.style.cursor='';if(pos>=maxPos()*0.92){setPos(maxPos(),false);doClear();}else setPos(0,true);};
- knob.addEventListener('pointerup',end);knob.addEventListener('pointercancel',end);
+ sw.addEventListener('pointerdown',e=>{
+  if(busy||e.button>0)return;
+  e.preventDefault();e.stopPropagation();
+  dragX=e.clientX-pos;dragId=e.pointerId;sw.setPointerCapture(e.pointerId);sw.classList.add('dragging');
+ });
+ sw.addEventListener('pointermove',e=>{if(dragX===null||e.pointerId!==dragId)return;setPos(e.clientX-dragX,false);});
+ const end=e=>{
+  if(dragX===null||e.pointerId!==dragId)return;
+  dragX=null;dragId=null;sw.classList.remove('dragging');
+  if(e.type!=='pointercancel'&&pos>=maxPos()*ARM){setPos(maxPos(),true);doClear();}else setPos(0,true);
+ };
+ sw.addEventListener('pointerup',end);sw.addEventListener('pointercancel',end);
  knob.addEventListener('click',e=>e.stopPropagation());
- knob.addEventListener('keydown',e=>{if(e.key==='End'){e.preventDefault();setPos(maxPos(),true);doClear();}else if(e.key==='ArrowRight'){e.preventDefault();setPos(pos+maxPos()/4,true);if(pos>=maxPos()*0.92)doClear();}else if(e.key==='ArrowLeft'||e.key==='Home'){e.preventDefault();setPos(0,true);}});
+ knob.addEventListener('keydown',e=>{if(busy)return;if(e.key==='End'||e.key==='Enter'){e.preventDefault();setPos(maxPos(),true);doClear();}else if(e.key==='ArrowRight'){e.preventDefault();setPos(pos+maxPos()/4,true);if(pos>=maxPos()*ARM)doClear();}else if(e.key==='ArrowLeft'||e.key==='Home'){e.preventDefault();setPos(0,true);}});
  sw.addEventListener('click',e=>e.stopPropagation());
 })();
 const hash=location.hash.match(/slide-(\d+)(?:-act-(m\d+))?(?:-step-(\d+))?(?:-b-(\d+))?(-pen)?(-pal)?(-hl)?(-shp)?(-toc)?/);if(hash)index=Math.max(0,Math.min(slides.length-1,+hash[1]-1));else if(isSlideHidden(index)){const firstVis=findNextVisibleIndex(0,1);if(firstVis>=0)index=firstVis;}render();size();if(hash&&hash[2]){simState.action=hash[2];runSimFn(ALL_SIMS[currentSimType],simState,false);syncSlideProgression(simState);bindSimControls(currentSimType);}if(hash&&hash[3])window.advanceSimStep(+hash[3]);if(hash&&hash[4])window.unlockSingleBlock(+hash[4]);if(hash&&hash[5])setPenMode(true);if(hash&&hash[8]){document.querySelector('[data-ink-tool="shape"]')?.click();inkPage().strokes.push({tool:'shape',shapeType:'axes',color:'#384d8f',size:3,dashed:false,points:[{x:580,y:460,w:3},{x:820,y:670,w:3}]},{tool:'shape',shapeType:'rttriangle',color:'#d94040',size:3.2,dashed:false,points:[{x:380,y:510,w:3.2},{x:530,y:660,w:3.2}]});rebuildInk();window.syncSubMenuDock?.();}else if(hash&&hash[7]){document.querySelector('[data-ink-tool="highlight"]')?.click();}else if(hash&&hash[6]){document.getElementById('inkSubMenu')?.classList.add('palette-open');window.syncSubMenuDock?.();}if(hash&&hash[9]){document.getElementById('toc')?.click();}
