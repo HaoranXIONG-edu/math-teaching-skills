@@ -55,6 +55,7 @@ description: Use this skill whenever the user asks to create an HTML explanation
      const m = step === 1 ? 0 : state.m;   // 第 1 步讲 m=0，图也画 m=0
      ```
    - 参数滑块只在它有意义的步骤出现。第 0 步（读题）不显示滑块，或滑块从第 0 步起就能改变图形。
+   - **标注逐步叠加**：前面步骤在图上标出的长度、角弧和角度、直角、点名，后面各步都要保留，只能往上加，不能讲到下一步就消失（不要写 `step >= 2 && step <= 3` 这种只显示几步的条件）。可以变的只有“当前焦点”：底色高亮、加粗变红的线可以移到这一步讲的对象上；表格里的占位字母求出后可以原位换成数值。编译器会对比 `layout-ppt` 页前后两步的短标注（不含汉字的长度、角度、点名、解析式）和角弧，报 `MARKS DISAPPEAR` / `ANGLE ARC DISAPPEARS`。某一步整张图换成另一张图（如从实物示意图换到坐标系）时，`defineSlide` 传 `marksMayReset: [换图的步号]`。
    - 同一个结论只在一个步骤里出现：左栏第 $k$ 步已经推出的量（如 $a=1$），对应填空的 `data-step` 也应是 $k$，不要拖到下一步才回填。
 5. **完整原题审题浮层与条件点击高亮（`fullStem` + `.clue`）**：
    - 长题干或含数据表的题目可在 `defineSlide` 中传入 `fullStem`（支持 `<p>` 与 `<table class="stem-data-table">`）。题干右上角会自动生成 `📄 完整原题` 按钮；浮层内批注独立存储在 `__fullstem` 空间。
@@ -78,7 +79,7 @@ description: Use this skill whenever the user asks to create an HTML explanation
    - 主图形轮廓线统一 `color: '#000000', width: 2.0`；辅助虚线 `width: 1.35~1.4, dash: '5,4'`。
    - **`step = 0` 严禁渲染 `svgLegendBar`、辅助线、直角标、彩色高亮线或相似色块**，必须是教材黑白原题印刷风。
    - `step >= 1` 再叠加红/蓝辅助虚线、柔和半透明色块（`0.09~0.10`）、直角标 `cv.drawRightAngle`、等长记号 `window.drawTickMarks`、数字角 `window.svgNumberedAngle` 与 `svgLegendBar`。
-4. **标角度必须画角弧**：图中写 `45°`、`∠1` 这类角标注时，必须同时用 `cv.drawAngleArc(顶点, 边上一点, 另一边上一点, r)` 画出角弧（自动画在小于 180° 的一侧；要弧和编号一起画可用 `window.svgNumberedAngle`），角度数字放在角平分线方向、弧外侧。只写数字不画弧，学生分不清标的是哪个角。
+4. **标角度必须画角弧**：图中写 `45°`、`∠1` 这类角标注时，必须同时用 `cv.drawAngleArc(顶点, 边上一点, 另一边上一点, r)` 画出角弧（自动画在小于 180° 的一侧；要弧和编号一起画可用 `window.svgNumberedAngle`），角度数字的锚点取在角弧上（平分线与弧的交点），再沿平分线往外偏一点。只写数字不画弧，学生分不清标的是哪个角；编译器对以 `∠` 开头或以 `°` 结尾、附近没有角弧的图中文字报 `ANGLE LABEL WITHOUT ARC`。**相等的角**按教材画法，用相同的弧标记（都画单弧，或都画双弧），不要在图里写 `∠AEB`、`∠C` 这类长文字，角名写在左栏板书里。
 5. **标签不压线、不互相遮挡**：所有顶点字母和坐标标签放在图形外侧留白处，绝不压线或被辅助线穿过。两个标签靠近时（如 $P(2,0)$ 与 $B(3,0)$、坐标轴名 $x(\mathrm{m})$ 与端点坐标），把其中一个移到另一侧，或只留字母、坐标写进左栏。编译器和验收脚本都会报遮挡。
 6. **图中数学排版**（`svgAutoFormatText` 自动处理，按下列写法输入即可）：
    - 数字分数直接写 `51/20`、`(2,5/2)`、`x=10/3`，会自动排成上下叠置的竖式分数（字号较小，只适合坐标和数值）。**含字母的分数、函数解析式里的系数分数**一律用 `cv.drawFrac(点, { pre, num, den, post, dx, dy, fontSize, color, anchor })`，如 `cv.drawFrac(pt, { pre: 'y=', num: '2', den: '9', post: 'x²+1' })`、`cv.drawFrac(pt, { num: 'k', den: '2' })`。图中文字残留 `k/2`、`a/b` 这类斜杠分数时编译报 `BARE SLASH FRACTION`（速度单位 `m/s`、`km/h` 除外）。`drawText` 不认 `\frac`，不要往里写 LaTeX。

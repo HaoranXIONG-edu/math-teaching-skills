@@ -6349,6 +6349,7 @@ window.defineSlide = function(cfg) {
     sim: simName,
     fullStem: cfg.fullStem || '',
     uprightLetters: !!cfg.uprightLetters,
+    marksMayReset: cfg.marksMayReset || false,
     /* 只写 renderBody 的页面：全屏画板从 renderBody 输出中取第一张 SVG，同样可以分步标注 */
     _renderScene: cfg.renderScene || (typeof cfg.renderBody === 'function' ? function(st, state, root) {
       const m = String(cfg.renderBody(st, state, root) || '').match(/<svg\b[\s\S]*?<\/svg>/);
