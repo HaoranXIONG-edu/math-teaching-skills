@@ -56,6 +56,19 @@ description: Use this skill whenever the user asks to create an HTML explanation
      ```
    - 参数滑块只在它有意义的步骤出现。第 0 步（读题）不显示滑块，或滑块从第 0 步起就能改变图形。
    - **标注逐步叠加**：前面步骤在图上标出的长度、角弧和角度、直角、点名，后面各步都要保留，只能往上加，不能讲到下一步就消失（不要写 `step >= 2 && step <= 3` 这种只显示几步的条件）。可以变的只有“当前焦点”：底色高亮、加粗变红的线可以移到这一步讲的对象上；表格里的占位字母求出后可以原位换成数值。编译器会对比 `layout-ppt` 页前后两步的短标注（不含汉字的长度、角度、点名、解析式）和角弧，报 `MARKS DISAPPEAR` / `ANGLE ARC DISAPPEARS`。某一步整张图换成另一张图（如从实物示意图换到坐标系）时，`defineSlide` 传 `marksMayReset: [换图的步号]`。
+   - **关键线段长随步标注**：题目给出的长度，以及后面推理要用到、算出来的线段长，在它第一次出现的那一步标到图上，之后一直保留（同上条，只加不减）。相等的线段用 `window.drawTickMarks` 画同样条数的短线，不要把同一个数字重复写在几条线上；最后求出的结论线段，到结论那一步再标。长度标签贴着线段放：取线段上一点（中点或 `t` 处），沿法线向外偏 14~22px，分数用 `cv.drawFrac`。可以在 chunk 里写一个小函数统一处理：
+     ```js
+     // 沿线段 P→Q 的 t 处、法线 side(±1) 方向偏 d 像素写长度；有 num 时写成分数
+     function segLabel(cv, P, Q, o) {
+       const t = o.t === undefined ? 0.5 : o.t, side = o.side || 1, d = o.d || 16;
+       const M = [P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t];
+       const sx = cv.px(Q[0]) - cv.px(P[0]), sy = cv.py(Q[1]) - cv.py(P[1]), L = Math.hypot(sx, sy) || 1;
+       const nx = -sy / L * side, ny = sx / L * side;
+       if (o.num !== undefined) cv.drawFrac(M, { pre: o.pre, num: o.num, den: o.den, post: o.post, dx: nx * (d + 12), dy: ny * (d + 12), size: o.size || 20, color: o.color });
+       else cv.drawText(M, o.text, { dx: nx * d, dy: ny * d + 6, fontSize: o.size || 18, weight: 700, color: o.color });
+     }
+     ```
+     标签离两条线的交点远一些，否则学生分不清它标的是哪条线。
    - 同一个结论只在一个步骤里出现：左栏第 $k$ 步已经推出的量（如 $a=1$），对应填空的 `data-step` 也应是 $k$，不要拖到下一步才回填。
 5. **完整原题审题浮层与条件点击高亮（`fullStem` + `.clue`）**：
    - 长题干或含数据表的题目可在 `defineSlide` 中传入 `fullStem`（支持 `<p>` 与 `<table class="stem-data-table">`）。题干右上角会自动生成 `📄 完整原题` 按钮；浮层内批注独立存储在 `__fullstem` 空间。
@@ -132,5 +145,5 @@ description: Use this skill whenever the user asks to create an HTML explanation
    - 翻页笔逐步/回退、翻回保留进度、全屏画板跟随步骤、插入白板后画板不错图、留白板书不带到下一页、导出 PNG 有下载
    - 控制台报错、浏览器标签页标题残留
 2. **ERROR 必须清零**；WARN 逐条判断，能改就改，保留的要在交付时说明理由。
-3. **逐张查看截图**：`audit_shots/` 里每页有 `step0` 与 `final` 两张。重点看：图是否与这一步的讲解一致，标签是否压线，分数和下标是否排对，图是否被裁切。脚本查不出“图画错了”，只有看图和第三节第 1 条的验算能查出来。
+3. **逐张查看截图**：`audit_shots/` 里每页有 `step0` 与 `final` 两张。重点看：图是否与这一步的讲解一致（对照左栏板书逐条核对），标签是否压线，分数和下标是否排对，图是否被裁切；板书里已经算出的关键线段长是否都标到了图上，标签是否一眼能看出属于哪条线。脚本查不出“图画错了”，只有看图和第三节第 1 条的验算能查出来。
 4. **交付时告诉老师**（一两句即可）：空格/翻页笔逐步揭示、← 回退一步；`⤢ 全屏画板` 放大看图；上次的批注打开时可选择清空。
