@@ -126,6 +126,30 @@ for (let i = 0; i < total; i++) {
   if (m.below > 4) add('ERROR', where, `最后一步板书超出画面底部 ${m.below}px（拆页或精简行数）`);
   if (m.zoom && m.zoom < MIN_FIT_ZOOM) add('WARN', where, `板书已自动缩小到 ${Math.round(m.zoom * 100)}%：内容偏多，后排可能看不清，建议拆页`);
   if (m.unfilled) add('ERROR', where, `最后一步仍有 ${m.unfilled} 个填空没有回填（data-step 超过最大步数？）`);
+  // 板书、题干、提示框里的正体字母（应为斜体；单位、判定缩写、函数名、选项字母除外）
+  const upright = await page.evaluate(() => {
+    if (window.cwRuntime.currentSlide.uprightLetters) return [];
+    const ok = /^(?:cm|mm|km|kg|mg|mL|min|SAS|ASA|AAS|SSS|HL|Rt|sin|cos|tan|cot|log|ln|lg|max)$/;
+    const roots = [...document.querySelectorAll('#content .ppt-ex-lines, #content .screen-stem, #content .ppt-ex-prompt, #content .layout-g-card, #content .g-card')];
+    const out = new Set();
+    roots.forEach(root => {
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) {
+        const el = n.parentElement;
+        if (!el || el.closest('button, svg, .upright, .screen-blank') || getComputedStyle(el).fontStyle === 'italic') continue;
+        const txt = n.textContent;
+        (txt.match(/[A-Za-z]+/g) || []).forEach(x => {
+          if (ok.test(x)) return;
+          const i = txt.indexOf(x), before = txt.slice(0, i), after = txt.slice(i + x.length);
+          if (/^[msghL]$/.test(x) && /\d\)?$/.test(before)) return;
+          if (/^[A-H]$/.test(x) && /^[．.、]/.test(after)) return;
+          out.add(x);
+        });
+      }
+    });
+    return [...out].slice(0, 8);
+  });
+  if (upright.length) add('WARN', where, `板书/题干里有正体字母（几何字母、变量应为斜体；整页需正体时 defineSlide 传 uprightLetters: true）：${upright.join('、')}`);
   if (m.uprightVars.length) add('WARN', where, `回填答案里的字母变量是正体（应与正文一致用斜体 <i class="m">）：${m.uprightVars.join('、')}`);
   if (m.tiny.length) add('WARN', where, `图中文字小于 ${MIN_SVG_PX}px（1920 宽屏幕）：${m.tiny.join('、')}`);
   if (m.overlaps.length) add('ERROR', where, `图中文字互相遮挡：${m.overlaps.join('；')}`);
