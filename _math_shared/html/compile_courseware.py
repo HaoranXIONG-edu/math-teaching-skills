@@ -371,6 +371,7 @@ for (var idx = 0; idx < slides.length; idx++) {
     __fail("Slide " + idx + " (" + sl.sim + ") has modeButtons without syncStep (3rd element in item tuple)! Every mode button on a multi-step slide must sync with state.step.");
   }
   var totalStepsToTest = Math.max(4, dotCount, stepCardCount);
+  var __prevMarks = null;
   for (var s = 0; s <= totalStepsToTest; s++) {
     st.step = s;
     if (typeof fn === "function") fn(st, s === 0);
@@ -638,6 +639,51 @@ for (var idx = 0; idx < slides.length; idx++) {
           }
         }
       }
+      /* ---- 新增：角标注必须配角弧；标注逐步叠加（前一步画出的标注下一步不能消失） ---- */
+      var __arcs = [], __am, __arcRe = /<path\\b[^>]*\\bd=["']M\\s*([\\d.\\-]+)[\\s,]+([\\d.\\-]+)\\s*A\\s*([\\d.]+)[\\s,]+[\\d.]+[\\s,]+[\\d.\\-]+[\\s,]+[01][\\s,]+[01][\\s,]+([\\d.\\-]+)[\\s,]+([\\d.\\-]+)/g;
+      while ((__am = __arcRe.exec(svgStr)) !== null) {
+        var __ax = parseFloat(__am[1]), __ay = parseFloat(__am[2]), __bx = parseFloat(__am[4]), __by = parseFloat(__am[5]);
+        __arcs.push({ pts: [[__ax, __ay], [__bx, __by], [(__ax + __bx) / 2, (__ay + __by) / 2]], r: parseFloat(__am[3]) });
+      }
+      for (var __ti = 0; __ti < texts.length; __ti++) {
+        var __t = texts[__ti], __tr = __t.raw.trim();
+        if (!/^∠|°$/.test(__tr)) continue;
+        var __cx = (__t.x1 + __t.x2) / 2, __cy = (__t.y1 + __t.y2) / 2, __near = false;
+        for (var __ai = 0; __ai < __arcs.length && !__near; __ai++) {
+          for (var __pi = 0; __pi < 3; __pi++) {
+            if (Math.hypot(__arcs[__ai].pts[__pi][0] - __cx, __arcs[__ai].pts[__pi][1] - __cy) <= __arcs[__ai].r + 50) { __near = true; break; }
+          }
+        }
+        if (!__near) {
+          __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") ANGLE LABEL WITHOUT ARC: 角标注 '" + __tr + "' 附近没有角弧。标角度必须同时用 cv.drawAngleArc(顶点, p1, p2, r) 画弧，文字贴在弧外侧；相等的角用相同的弧标记，不要在图里写 ∠AEB 这类长文字。");
+        }
+      }
+      // marksMayReset: true 整页不查；传步号数组（如 [2]）只放行这几步换图
+      // 只查讲评分步板书版式（layout-ppt）；新授课探究页可能有意在两种图形之间切换
+      var __mayReset = sl.html.indexOf("layout-ppt") < 0 || sl.marksMayReset === true || (Array.isArray(sl.marksMayReset) && sl.marksMayReset.indexOf(s) >= 0);
+      var __curSet = {};
+      for (var __ci = 0; __ci < texts.length; __ci++) { var __k = texts[__ci].raw.trim(); /* 只比较短标注（长度、角度、点名、解析式）；含汉字的说明文字和长式子可以随步骤改写 */ if (__k && __k.length <= 10 && !/[\u4e00-\u9fff]/.test(__k)) __curSet[__k] = [(texts[__ci].x1 + texts[__ci].x2) / 2, (texts[__ci].y1 + texts[__ci].y2) / 2]; }
+      if (!__mayReset) {
+        if (__prevMarks) {
+          var __keys = Object.keys(__prevMarks.set), __kept = 0, __lost = [];
+          for (var __ki = 0; __ki < __keys.length; __ki++) {
+            var __kk = __keys[__ki];
+            if (__curSet[__kk]) { __kept++; continue; }
+            // 原位置换成了新文字（如表中 m 求出后换成数值）算更新，不算消失
+            var __pp = __prevMarks.set[__kk], __replaced = false;
+            for (var __ck in __curSet) { if (Math.hypot(__curSet[__ck][0] - __pp[0], __curSet[__ck][1] - __pp[1]) < 24) { __replaced = true; break; } }
+            if (!__replaced) __lost.push(__kk);
+          }
+          var __sameFig = __keys.length > 0 && __kept / __keys.length >= 0.6;
+          if (__sameFig && __lost.length) {
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") MARKS DISAPPEAR: 第" + (s - 1) + "步图上的标注 " + __lost.join("、") + " 到第" + s + "步消失了。标注要逐步叠加：已标出的长度、角度、点名在后面各步都要保留。这一步整张图换成另一张时，defineSlide 传 marksMayReset: [换图的步号]。");
+          }
+          if (__sameFig && __arcs.length < __prevMarks.arcs) {
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") ANGLE ARC DISAPPEARS: 第" + (s - 1) + "步有 " + __prevMarks.arcs + " 条角弧，第" + s + "步只剩 " + __arcs.length + " 条。已画出的角弧在后面各步都要保留。");
+          }
+        }
+      }
+      __prevMarks = { set: __curSet, arcs: __arcs.length };
       /* ---- 新增：板书书写规范（逐步渲染后的 HTML） ---- */
       var stageHtml = (extraMockEls["#layoutPptStage"] && extraMockEls["#layoutPptStage"].innerHTML) || "";
       var visLines = stageHtml.replace(/<(br|\\/div|\\/p|\\/li|\\/tr)\\b[^>]*>/gi, "\\n").replace(/<[^>]+>/g, "").split("\\n");
