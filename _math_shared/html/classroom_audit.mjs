@@ -181,6 +181,18 @@ if (firstStepped >= 0) {
   });
   if (fb && !fb.label.startsWith(`标注 ${fb.step}/`)) add('ERROR', '交互', `全屏画板没有跟随当前步骤：页面第 ${fb.step} 步，画板显示“${fb.label}”`);
 
+  // 双击图形打开全屏画板：不能顺带推进步骤（单击图形区不应揭示下一步）
+  await page.evaluate(i => go(i), sid); await page.waitForTimeout(120);
+  await setStep(0);
+  const media = await page.$('#content .ppt-ex-media');
+  if (media) {
+    const bb = await media.boundingBox();
+    await page.mouse.dblclick(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.waitForTimeout(200);
+    const dbl = await page.evaluate(() => ({ step: window.cwRuntime.simState.step, open: window._pptFullBoardState.open }));
+    if (dbl.step !== 0) add('ERROR', '交互', `第 0 步双击图形打开全屏画板时，板书被推进到了第 ${dbl.step} 步（单击图形区不应推进步骤）`);
+    await page.evaluate(() => window._pptFullBoardState.open && window.closePptFullBoard());
+  }
+
   // 全屏画板开着时按翻页笔：应推进画板标注，不能在画板后面翻走页面；越过最后一步只关闭画板
   await page.evaluate(i => go(i), sid); await page.waitForTimeout(120);
   await setStep(0);

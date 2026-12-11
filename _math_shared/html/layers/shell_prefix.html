@@ -6315,6 +6315,8 @@ window.defineSlide = function(cfg) {
         if (typeof window.cwFitPptLines === 'function') window.cwFitPptLines(root);
         stg.onclick = function(ev) {
           if (ev && ev.target && ev.target.closest('button, input, select, label, a')) return;
+          // 点图形区不推进：双击图形开全屏画板时，前两下单击会先多揭示两步；老师指着图讲解也容易误触
+          if (ev && ev.target && ev.target.closest('.ppt-ex-media')) return;
           if (step < maxStep) window.advanceSimStep(step + 1);
         };
       }
