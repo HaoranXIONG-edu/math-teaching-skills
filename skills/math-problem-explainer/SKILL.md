@@ -7,7 +7,7 @@ description: Use this skill whenever the user asks to create an HTML explanation
 
 当用户要求为**具体某道/几道数学试题、限时训练、试卷讲评或压轴题**生成交互式讲解 HTML 课件时，严格执行本规范。
 
-> 本技能保持**独立的试题讲评页面结构**：按题号/专题拆页、`caption/goals` 封面、`fullStem`/`.clue` 审题流。它**不与 `math-interactive-courseware` 的 40 分钟新授课混用**。底层 `layers/` 与 `scripts/` 通过软链接接入 `~/.gemini/config/skills/_math_shared/html/` 单一真源。严禁从零手写自定义 HTML/CSS 壳子，也不要在 chunk 里覆盖壳子的交互逻辑。
+> 本技能保持**独立的试题讲评页面结构**：按题号/专题拆页、`caption/goals` 封面、`fullStem`/`.clue` 审题流。它**不与 `math-interactive-courseware` 的 40 分钟新授课混用**。底层 `layers/` 与 `scripts/` 通过软链接接入仓库 `_math_shared/html/` 单一真源。严禁从零手写自定义 HTML/CSS 壳子，也不要在 chunk 里覆盖壳子的交互逻辑。
 
 **交付门槛（缺一不可）**：① 编译通过（编译期审查 0 项问题）；② `classroom_audit.mjs` 0 个 ERROR；③ 已逐张查看验收截图；④ 每道题的答案和图中关键点都已独立验算（第三节第 1 条）。
 
@@ -25,7 +25,7 @@ description: Use this skill whenever the user asks to create an HTML explanation
    - 调用 `window.defineSlide({ cover: true, ... })`，必须传入 `chapter`（眉题）、`title`（主标题）、`caption`（副标题）与 `goals`（学习目标数组）。**字段名是 `goals` 与 `caption`，不是 `subtitle`/`objectives`**。
 3. **编译**（`--title` 会写入浏览器标签页标题和导出文件名，用完整课题名）：
    ```bash
-   python3 ~/.gemini/config/skills/math-problem-explainer/scripts/compile_explainer.py \
+   python3 <本技能目录>/scripts/compile_explainer.py \
      --title "课题标题" --chunks chunk1.js chunk2.js --output "课题_讲评课件.html"
    ```
    `compile_explainer.py` 与新授课课件的 `compile_courseware.py` 是同一个编译器（都链接到 `_math_shared/html/compile_courseware.py`），只是在本技能里换了个名字。
@@ -71,8 +71,8 @@ description: Use this skill whenever the user asks to create an HTML explanation
      标签离两条线的交点远一些，否则学生分不清它标的是哪条线。
    - 同一个结论只在一个步骤里出现：左栏第 $k$ 步已经推出的量（如 $a=1$），对应填空的 `data-step` 也应是 $k$，不要拖到下一步才回填。
 5. **完整原题审题浮层与条件点击高亮（`fullStem` + `.clue`）**：
-   - 长题干或含数据表的题目可在 `defineSlide` 中传入 `fullStem`（支持 `<p>` 与 `<table class="stem-data-table">`）。题干右上角会自动生成 `📄 完整原题` 按钮；浮层内批注独立存储在 `__fullstem` 空间。
-   - 关键条件用 `<span class="clue" data-note="数学翻译">原题文本</span>` 包裹。初始呈虚线下划线、不剧透；课堂点击或点“✨ 逐条高亮”后变成荧光黄高亮，并弹出橙色翻译胶囊。
+   - 长题干或含数据表的题目可在 `defineSlide` 中传入 `fullStem`（支持 `<p>` 与 `<table class="stem-data-table">`）。**同一题的多个小问或多种解法分页应提取共享常量统一传入 `fullStem`**，保证任意分页都能打开原题；浮层右侧会自动复用当前页 `step = 0` 的黑白原图。题干右上角会自动生成 `📄 完整原题` 按钮；浮层内批注独立存储在 `__fullstem` 空间。
+   - 关键条件用 `<span class="clue" data-note="数学翻译">原题文本</span>` 包裹。初始呈虚线下划线、不剧透；课堂点击或点“✨ 逐条高亮”后变成荧光黄高亮，并弹出橙色翻译胶囊。**`data-note="..."` 内严禁出现裸 `<` 或 `>`**（改用中文表述如“大于”或转义 `&lt;` / `&gt;`），否则会提前截断 HTML 标签导致乱码。
 
 ---
 
@@ -101,7 +101,7 @@ description: Use this skill whenever the user asks to create an HTML explanation
    - 根号写 `√(x+1)` 或 `√3`，自动带顶线。
 7. **图中字号**：刻度数字和标签在 1920 宽投影上不小于 16px，验收脚本会按实际渲染尺寸检查。
 8. **图例条显式类型**：`window.svgLegendBar([...])` 每项**必须显式指定 `type: 'line' | 'dash' | 'dot' | 'angle' | 'tri'`**（省略 `type` 会全部变成 `∠` 图标）。
-9. **函数图等比例**：横纵坐标量纲悬殊时，将纵坐标按比例缩放（如 `y / 15`）传入 `equalAspect: true` 画布，并手动绘制真实刻度标签，杜绝椭圆变形或 `NON-EQUAL-ASPECT` 报错。
+9. **函数图等比例与紧缩视野**：横纵坐标量纲悬殊时，将纵坐标按比例缩放（如 `y / 15`）传入 `equalAspect: true` 画布，并手动绘制真实刻度标签，杜绝椭圆变形或 `NON-EQUAL-ASPECT` 报错。瘦高型图形应紧缩左右 `xMin/xMax` 留白，避免投影下图形偏小。
 
 ---
 
@@ -123,8 +123,9 @@ description: Use this skill whenever the user asks to create an HTML explanation
 | --- | --- |
 | 逐步揭示 | 空格、回车、→、↓、PageDown 和翻页笔“下一页”都是**先揭示下一步，到最后一步再翻页**；←、↑、PageUp 先回退一步，到第 0 步再翻回上一页。点击板书区也会前进一步 |
 | 记住进度 | 翻回讲过的页面时保持离开时的步骤 |
-| 全屏画板 | 打开时显示当前步骤和当前滑块参数下的图；画板顶栏 `原图`/`◀`/`标注 x/y`/`▶`/`全显` 可独立切换标注；若当前步骤含交互滑块/模式按钮，画板顶栏下方同步显示交互控件条实时拖动演示；`50%～320%` 真矢量缩放 |
-| 批注 | 底栏唯一一套 `✏️ 批注`；画板内批注隔离存储在 `__fullboard`，平移缩放时 1:1 跟随。批注只在本次课堂有效：刷新页面不丢，关闭课件后自动删除，下次打开没有残留；批注工具栏 `新课堂` 按钮可确认后一键清空全部批注；橡皮擦显示实际擦除范围圈，橡皮弹窗内“滑动清屏”拖到底清空本页（可撤销） |
+| 全屏画板 | 打开与复位时按图形 `bbox` 自动 fit 放大，显示当前步骤和当前滑块参数下的图；画板顶栏 `原图`/`◀`/`标注 x/y`/`▶`/`全显` 可独立切换标注；若当前步骤含交互滑块/模式按钮，以悬浮胶囊条居中显示实时拖动演示（切换步骤零抖动）；`50%～320%` 真矢量缩放 |
+| 批注 | 底栏唯一一套 `✏️ 批注`；开启批注时仍可直接点击步骤圆点、全屏画板与原题按钮推进；画板内批注隔离存储在 `__fullboard`，平移缩放时 1:1 跟随。批注只在本次课堂有效：刷新页面不丢，关闭课件后自动删除，下次打开没有残留；批注工具栏 `新课堂` 按钮可确认后一键清空全部批注；橡皮擦显示实际擦除范围圈，橡皮弹窗内“滑动清屏”拖到底清空本页（可撤销） |
+| 课程目录 | 支持分题型跳转、单页 `隐藏 / 恢复` 跳过讲解，以及顶部“全部显示”一键恢复全部隐藏页 |
 | 留白板书 | 只作用于当前页，翻页自动恢复 |
 | 临时白板 | 在当前页后插入空白页，插入后其余页面的画板、批注不错位 |
 | 导出 PNG | 导出当前页（含批注）；浏览器不支持整页导出时只导出批注，并如实提示 |
@@ -136,7 +137,7 @@ description: Use this skill whenever the user asks to create an HTML explanation
 
 1. **运行验收脚本**（需要 Node 与 Playwright；首次在课件工作目录执行 `npm i playwright && npx playwright install chromium`，或用 `PLAYWRIGHT_MODULE` 指向已有的 `playwright/index.mjs`）：
    ```bash
-   node ~/.gemini/config/skills/math-problem-explainer/scripts/classroom_audit.mjs "课题_讲评课件.html" --shots audit_shots
+   node <本技能目录>/scripts/classroom_audit.mjs "课题_讲评课件.html" --shots audit_shots
    ```
    脚本在 1920×1080 下逐页把每一步按到底，检查：
    - 最后一步板书是否出画面（含特大字号），自动缩小是否低于 80%

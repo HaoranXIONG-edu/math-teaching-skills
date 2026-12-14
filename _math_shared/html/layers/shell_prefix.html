@@ -2150,7 +2150,7 @@ var {
   color: #1e3a8a !important;
   margin-bottom: 4px !important;
 }
-#closeToc {
+#closeToc, #showAllSlides {
   position: absolute !important;
   top: 20px !important;
   right: 28px !important;
@@ -4188,7 +4188,7 @@ table.stem-data-table tr > th:first-child {
 }
 .screen-lower.layout-ppt:has(.ppt-ex-wrap) > .screen-notes > .controls:not(:has(.control, .actions)),
 .screen-lower.layout-ppt:has(.ppt-infer-wrap) > .screen-notes > .controls:not(:has(.control, .actions)) {
-  margin-bottom: -24px !important;
+  margin-bottom: 4px !important;
 }
 .screen-lower.layout-ppt > .screen-notes > .controls .control {
   display: inline-flex !important;
@@ -4738,16 +4738,23 @@ footer #exportPng:hover {
   cursor: pointer;
 }
 .ppt-fb-controls {
-  position: relative;
-  z-index: 5;
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  max-width: calc(100% - 48px);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 14px;
   flex-wrap: wrap;
-  padding: 6px 22px;
-  background: rgba(248, 250, 252, 0.96);
-  border-bottom: 1px solid #e2e8f0;
+  padding: 6px 16px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10);
+  backdrop-filter: blur(6px);
 }
 .ppt-fb-controls[hidden] {
   display: none !important;
@@ -4850,6 +4857,10 @@ footer #exportPng:hover {
 .full-stem-tools button.fs-close{background:#2563eb;border-color:#1d4ed8;color:#ffffff;}
 .full-stem-tools button.fs-close:hover{background:#1d4ed8;}
 .full-stem-body{flex:1;overflow-y:auto;padding:22px 32px;font-size:25px;line-height:1.72;color:#0f172a;font-family:'KaiTi','楷体','Microsoft YaHei',serif;}
+.full-stem-body.has-fig{display:flex;gap:28px;align-items:flex-start;}
+.full-stem-text{flex:1.35;min-width:0;}
+.full-stem-fig{flex:0.85;position:sticky;top:0;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:center;}
+.full-stem-fig svg{width:100%;height:auto;max-height:460px;display:block;}
 .full-stem-body p{margin:0 0 12px 0;}
 .stem-data-table{width:auto;min-width:58%;margin:10px auto 14px auto;border-collapse:collapse;font-size:21px;background:#ffffff;}
 .stem-data-table th,.stem-data-table td{border:1.5px solid #64748b;padding:6px 14px;text-align:center;line-height:1.35;}
@@ -4858,7 +4869,7 @@ footer #exportPng:hover {
 .clue:hover{background:#eff6ff;}
 .clue.active{background:#fef08a;border-bottom:2.5px solid #d97706;padding:1px 4px;}
 .clue-badge{display:inline-flex;align-items:center;margin:0 4px;padding:1px 9px;border-radius:999px;background:#ea580c;color:#ffffff;font-size:17px;font-weight:700;font-family:'Microsoft YaHei',sans-serif;vertical-align:middle;line-height:1.35;box-shadow:0 2px 5px rgba(234,88,12,.22);}
-</style></head><body><header><strong>2.2.2 反比例函数的图象（2）</strong><button id="toc">课程目录</button></header><main id="viewport"><div id="stage"><div id="content"></div><div id="pptFullBoard" aria-label="题目图形全屏画板"><div class="ppt-fb-bar"><div class="ppt-fb-title"><span>📐 图形全屏画板</span><span class="ppt-fb-hint">真矢量缩放 · 独立分步标注 · 通用批注 1:1 同步</span></div><div class="ppt-fb-tools"><div class="ppt-fb-step-group" id="pptFbStepGroup"><button type="button" id="pptFbStep0" title="仅显示原图">原图</button><button type="button" id="pptFbStepPrev" title="上一步标注">◀</button><span class="ppt-fb-step-val" id="pptFbStepVal">标注 0/0</span><button type="button" id="pptFbStepNext" title="下一步标注">▶</button><button type="button" id="pptFbStepMax" title="显示全部标注">全显</button></div><button type="button" id="pptFbZoomOut" title="缩小">－</button><label class="ppt-fb-scale-wrap"><span>大小</span><input type="range" id="pptFbScale" min="50" max="320" step="5" value="115"><span id="pptFbScaleVal">115%</span></label><button type="button" id="pptFbZoomIn" title="放大">＋</button><button type="button" id="pptFbReset" title="复位位置与大小">↺ 复位</button><button type="button" id="pptFbClose" class="fb-close" title="退出全屏画板 (ESC)">✕ 退出画板</button></div></div><div id="pptFbControls" class="ppt-fb-controls" hidden></div><div id="pptFbViewport"><div id="pptFbContent"></div></div></div><div id="fullStemOverlay" aria-label="完整原题审题浮层" hidden><div class="full-stem-card"><div class="full-stem-bar"><div class="full-stem-title"><span>📄 完整原题 · 审题与条件提取</span><span class="full-stem-hint">点击虚线关键条件可荧光高亮并显示数学翻译 · 支持底栏 ✏️ 批注</span></div><div class="full-stem-tools"><button type="button" id="fullStemNextClue">✨ 逐条高亮</button><button type="button" id="fullStemAllClue">👁 全显标注</button><button type="button" id="fullStemResetClue">↺ 重置</button><button type="button" id="fullStemClose" class="fs-close">✕ 返回板书</button></div></div><div class="full-stem-body" id="fullStemBody"></div></div></div><canvas id="penLayer" width="1600" height="900" aria-label="课堂批注画布"></canvas></div></main><div class="progress"><i id="progress"></i></div><footer><button id="prev">← 上一页</button><span id="pageCount"></span><button id="next">下一页 →</button><button id="fontScaleBtn" class="font-scale-btn" type="button" title="切换教室大屏字号档位">🔍 字号：大屏标准</button><span id="slideTitle"></span><span class="keyhint">→/空格 下一步 · ← 上一步 · F 全屏 · M 目录</span><button id="addWhiteboard" type="button" title="在当前页后插入一张临时白板页">＋ 临时白板</button><button id="pen">批注</button><button id="clearPen">清除批注</button><button id="exportPng" type="button" title="导出当前页（含批注）为 PNG 图片">导出PNG</button><button id="effects">翻页特效</button><button id="remote">翻页笔</button><button id="fullscreen">全屏</button></footer><section id="inkToolbar" aria-label="课堂批注工具" hidden><div class="ink-group"><button data-ink-tool="pen" title="随速度或触控笔压力变化">钢笔</button><button data-ink-tool="marker">签字笔</button><button data-ink-tool="highlight">荧光笔</button><button data-ink-tool="eraser">橡皮擦</button></div><span class="ink-divider"></span><div class="ink-group ink-palette"><button type="button" class="ink-swatch" data-ink-color="#d94040" style="--swatch:#d94040" aria-label="红色" title="红色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#384d8f" style="--swatch:#384d8f" aria-label="靛蓝" title="靛蓝" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#118575" style="--swatch:#118575" aria-label="绿色" title="绿色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#252b37" style="--swatch:#252b37" aria-label="黑色" title="黑色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#e29a19" style="--swatch:#e29a19" aria-label="橙色" title="橙色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#9652ae" style="--swatch:#9652ae" aria-label="紫色" title="紫色" aria-pressed="false"></button><input type="color" id="inkCustomColor" value="#d94040" aria-label="自选笔迹颜色" title="自选颜色"></div><span class="ink-divider"></span><label>粗细<input id="inkSize" type="range" min="2" max="12" step="1" value="5" aria-label="笔迹粗细"><output id="inkSizeValue">5</output></label><div class="ink-group"><button id="inkUndo" title="撤销 Ctrl+Z">撤销</button><button id="inkRedo" title="重做 Ctrl+Shift+Z">重做</button><button id="inkClear">清空本页</button><button id="inkClose">完成</button></div><div id="inkMode" aria-live="polite"></div></section><dialog id="transitionDialog" aria-label="翻页特效设置"><button id="transitionClose">关闭 ×</button><h3>翻页特效</h3><p>选择课堂的翻页方式。主题联动会在进入新教学环节时，用光束揭开下一页。</p><div id="transitionChoices"></div><div class="transition-options"><label>动画节奏<select id="transitionSpeed" aria-label="动画节奏"><option value="420">利落 · 0.42 秒</option><option value="650">标准 · 0.65 秒</option><option value="900">舒展 · 0.9 秒</option></select></label><button id="transitionPreview">预览当前效果</button></div><p id="transitionMotionNote" hidden>系统已设置减少动态效果，课件会直接翻页。</p></dialog><dialog id="remoteDialog" aria-label="翻页笔按键设置"><button id="remoteClose">关闭 ×</button><h3>翻页笔联动</h3><p>连接翻页笔的接收器或蓝牙，让浏览器中的课件保持当前活动窗口。常见的上一页、下一页键可直接使用。</p><div id="remoteRows"></div><p id="remoteStatus" role="status"></p><button id="remoteReset">恢复默认按键</button><p class="remote-note">清空只影响当前页批注，可以撤销。也可用键盘 C 清空、F 或 F5 切换全屏。<br>绑定需要按键向浏览器发送键盘信号；仅控制硬件的激光开关不能绑定。</p></dialog><dialog id="tocDialog"><button id="closeToc">关闭 ×</button><h3>课程目录</h3><p style="font-size:15px;margin-bottom:20px">按学案问题顺序编排 · 点击跳转，可隐藏无需讲解的页面</p><div id="tocList"></div></dialog><dialog id="imageDialog" aria-label="图片放大查看"><button id="closeImage">关闭 ×</button><img id="largeImage" alt="放大图片"></dialog><div id="toast" role="status"></div><script>
+</style></head><body><header><strong>2.2.2 反比例函数的图象（2）</strong><button id="toc">课程目录</button></header><main id="viewport"><div id="stage"><div id="content"></div><div id="pptFullBoard" aria-label="题目图形全屏画板"><div class="ppt-fb-bar"><div class="ppt-fb-title"><span>📐 图形全屏画板</span><span class="ppt-fb-hint">真矢量缩放 · 独立分步标注 · 通用批注 1:1 同步</span></div><div class="ppt-fb-tools"><div class="ppt-fb-step-group" id="pptFbStepGroup"><button type="button" id="pptFbStep0" title="仅显示原图">原图</button><button type="button" id="pptFbStepPrev" title="上一步标注">◀</button><span class="ppt-fb-step-val" id="pptFbStepVal">标注 0/0</span><button type="button" id="pptFbStepNext" title="下一步标注">▶</button><button type="button" id="pptFbStepMax" title="显示全部标注">全显</button></div><button type="button" id="pptFbZoomOut" title="缩小">－</button><label class="ppt-fb-scale-wrap"><span>大小</span><input type="range" id="pptFbScale" min="50" max="320" step="5" value="115"><span id="pptFbScaleVal">115%</span></label><button type="button" id="pptFbZoomIn" title="放大">＋</button><button type="button" id="pptFbReset" title="复位位置与大小">↺ 复位</button><button type="button" id="pptFbClose" class="fb-close" title="退出全屏画板 (ESC)">✕ 退出画板</button></div></div><div id="pptFbControls" class="ppt-fb-controls" hidden></div><div id="pptFbViewport"><div id="pptFbContent"></div></div></div><div id="fullStemOverlay" aria-label="完整原题审题浮层" hidden><div class="full-stem-card"><div class="full-stem-bar"><div class="full-stem-title"><span>📄 完整原题 · 审题与条件提取</span><span class="full-stem-hint">点击虚线关键条件可荧光高亮并显示数学翻译 · 支持底栏 ✏️ 批注</span></div><div class="full-stem-tools"><button type="button" id="fullStemNextClue">✨ 逐条高亮</button><button type="button" id="fullStemAllClue">👁 全显标注</button><button type="button" id="fullStemResetClue">↺ 重置</button><button type="button" id="fullStemClose" class="fs-close">✕ 返回板书</button></div></div><div class="full-stem-body" id="fullStemBody"></div></div></div><canvas id="penLayer" width="1600" height="900" aria-label="课堂批注画布"></canvas></div></main><div class="progress"><i id="progress"></i></div><footer><button id="prev">← 上一页</button><span id="pageCount"></span><button id="next">下一页 →</button><button id="fontScaleBtn" class="font-scale-btn" type="button" title="切换教室大屏字号档位">🔍 字号：大屏标准</button><span id="slideTitle"></span><span class="keyhint">→/空格 下一步 · ← 上一步 · F 全屏 · M 目录</span><button id="addWhiteboard" type="button" title="在当前页后插入一张临时白板页">＋ 临时白板</button><button id="pen">批注</button><button id="clearPen">清除批注</button><button id="exportPng" type="button" title="导出当前页（含批注）为 PNG 图片">导出PNG</button><button id="effects">翻页特效</button><button id="remote">翻页笔</button><button id="fullscreen">全屏</button></footer><section id="inkToolbar" aria-label="课堂批注工具" hidden><div class="ink-group"><button data-ink-tool="pen" title="随速度或触控笔压力变化">钢笔</button><button data-ink-tool="marker">签字笔</button><button data-ink-tool="highlight">荧光笔</button><button data-ink-tool="eraser">橡皮擦</button></div><span class="ink-divider"></span><div class="ink-group ink-palette"><button type="button" class="ink-swatch" data-ink-color="#d94040" style="--swatch:#d94040" aria-label="红色" title="红色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#384d8f" style="--swatch:#384d8f" aria-label="靛蓝" title="靛蓝" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#118575" style="--swatch:#118575" aria-label="绿色" title="绿色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#252b37" style="--swatch:#252b37" aria-label="黑色" title="黑色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#e29a19" style="--swatch:#e29a19" aria-label="橙色" title="橙色" aria-pressed="false"></button><button type="button" class="ink-swatch" data-ink-color="#9652ae" style="--swatch:#9652ae" aria-label="紫色" title="紫色" aria-pressed="false"></button><input type="color" id="inkCustomColor" value="#d94040" aria-label="自选笔迹颜色" title="自选颜色"></div><span class="ink-divider"></span><label>粗细<input id="inkSize" type="range" min="2" max="12" step="1" value="5" aria-label="笔迹粗细"><output id="inkSizeValue">5</output></label><div class="ink-group"><button id="inkUndo" title="撤销 Ctrl+Z">撤销</button><button id="inkRedo" title="重做 Ctrl+Shift+Z">重做</button><button id="inkClear">清空本页</button><button id="inkClose">完成</button></div><div id="inkMode" aria-live="polite"></div></section><dialog id="transitionDialog" aria-label="翻页特效设置"><button id="transitionClose">关闭 ×</button><h3>翻页特效</h3><p>选择课堂的翻页方式。主题联动会在进入新教学环节时，用光束揭开下一页。</p><div id="transitionChoices"></div><div class="transition-options"><label>动画节奏<select id="transitionSpeed" aria-label="动画节奏"><option value="420">利落 · 0.42 秒</option><option value="650">标准 · 0.65 秒</option><option value="900">舒展 · 0.9 秒</option></select></label><button id="transitionPreview">预览当前效果</button></div><p id="transitionMotionNote" hidden>系统已设置减少动态效果，课件会直接翻页。</p></dialog><dialog id="remoteDialog" aria-label="翻页笔按键设置"><button id="remoteClose">关闭 ×</button><h3>翻页笔联动</h3><p>连接翻页笔的接收器或蓝牙，让浏览器中的课件保持当前活动窗口。常见的上一页、下一页键可直接使用。</p><div id="remoteRows"></div><p id="remoteStatus" role="status"></p><button id="remoteReset">恢复默认按键</button><p class="remote-note">清空只影响当前页批注，可以撤销。也可用键盘 C 清空、F 或 F5 切换全屏。<br>绑定需要按键向浏览器发送键盘信号；仅控制硬件的激光开关不能绑定。</p></dialog><dialog id="tocDialog"><button id="showAllSlides" type="button" style="right:118px !important;background:#eff6ff !important;border-color:#93c5fd !important;color:#1d4ed8 !important;">全部显示</button><button id="closeToc">关闭 ×</button><h3>课程目录</h3><p style="font-size:15px;margin-bottom:20px">按学案问题顺序编排 · 点击跳转，可隐藏无需讲解的页面</p><div id="tocList"></div></dialog><dialog id="imageDialog" aria-label="图片放大查看"><button id="closeImage">关闭 ×</button><img id="largeImage" alt="放大图片"></dialog><div id="toast" role="status"></div><script>
 // ================= 全局基础工具与 SVG 数学公式正斜体规范引擎（前置挂载，供所有分块脚本直接调用） =================
 window.isManualOverride = function(st, key) {
   return Boolean(st && st.manualOverrides && st.manualOverrides[key]);
@@ -5472,6 +5483,25 @@ window._pptFullBoardState = { open: false, tx: 0, ty: 0, scale: 1.15, cx: 800, c
     applyTransform();
   }
 
+  function computeAutoFitScale() {
+    const content = document.getElementById('pptFbContent');
+    const svg = content && content.querySelector('svg');
+    if (!svg || typeof svg.getBBox !== 'function') return 1.25;
+    try {
+      const vb = svg.viewBox && svg.viewBox.baseVal;
+      const vbW = (vb && vb.width > 0) ? vb.width : 500;
+      const bb = svg.getBBox();
+      if (!bb || bb.width <= 0 || bb.height <= 0) return 1.25;
+      const contentW = 780 * (bb.width / vbW);
+      const contentH = 780 * (bb.height / vbW);
+      const fit = Math.min(1380 / contentW, 650 / contentH);
+      const clamped = Math.max(1.15, Math.min(2.35, fit));
+      return Math.round(clamped * 20) / 20;
+    } catch (_) {
+      return 1.25;
+    }
+  }
+
   function setScale(nextScale) {
     fb.scale = Math.max(0.5, Math.min(3.2, nextScale));
     applyTransform();
@@ -5494,7 +5524,7 @@ window._pptFullBoardState = { open: false, tx: 0, ty: 0, scale: 1.15, cx: 800, c
     document.getElementById('pptFbZoomIn')?.addEventListener('click', () => setScale(fb.scale + 0.2));
     document.getElementById('pptFbZoomOut')?.addEventListener('click', () => setScale(fb.scale - 0.2));
     document.getElementById('pptFbReset')?.addEventListener('click', () => {
-      fb.tx = 0; fb.ty = 0; fb.scale = 1.15;
+      fb.tx = 0; fb.ty = 0; fb.scale = computeAutoFitScale();
       applyTransform();
     });
     document.getElementById('pptFbClose')?.addEventListener('click', () => window.closePptFullBoard());
@@ -5587,6 +5617,8 @@ window._pptFullBoardState = { open: false, tx: 0, ty: 0, scale: 1.15, cx: 800, c
     if (slide && typeof slide._renderScene === 'function') {
       const curStep = Number(liveSimState().step || 0);
       renderBoardStep(curStep);
+      fb.scale = computeAutoFitScale();
+      applyTransform();
     } else {
       let svgEl = null;
       if (ev && ev.target) {
@@ -5598,6 +5630,7 @@ window._pptFullBoardState = { open: false, tx: 0, ty: 0, scale: 1.15, cx: 800, c
       content.innerHTML = '';
       content.appendChild(svgEl.cloneNode(true));
       syncStepUI();
+      fb.scale = computeAutoFitScale();
       applyTransform();
     }
     if (typeof window.restoreInk === 'function') window.restoreInk();

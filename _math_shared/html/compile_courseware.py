@@ -304,6 +304,10 @@ for (var idx = 0; idx < slides.length; idx++) {
   if (/data-ans="[^"]*<[^>]*class="/.test(String(sl.html || ""))) {
     __fail("Slide " + idx + " (" + sl.navTag + ") BROKEN data-ans ATTRIBUTE: Double-quoted HTML inside data-ans=\\"...\\"! Use single quotes data-ans='...' instead.");
   }
+  var stemAndHtml = String(sl.html || "") + "\\n" + String(sl.fullStem || "");
+  if (/data-note=(?:"[^"]*[<>][^"]*"|'[^']*[<>][^']*')/.test(stemAndHtml)) {
+    __fail("Slide " + idx + " (" + sl.navTag + ") BROKEN data-note ATTRIBUTE: Raw '<' or '>' inside data-note breaks HTML parsing! Use Chinese wording (e.g. '大于') or &lt;/&gt; instead.");
+  }
   if (/⌒[A-Za-z<]/.test(String(sl.html || ""))) {
     __fail("Slide " + idx + " (" + sl.navTag + ") RAW ARC SYMBOL '⌒' DETECTED: Use .arc-over (top arc) in HTML or '弧AB' in SVG text instead of prefix '⌒'!");
   }
@@ -318,7 +322,7 @@ for (var idx = 0; idx < slides.length; idx++) {
     .replace(/[A-D]\\.\\s+/g, " ");
   var cnEnSpaceMatches = cleanedSlideText.match(/[\\u4e00-\\u9fff] [A-Za-z0-9⊙∠△⊥∥]|[A-Za-z0-9°] [\\u4e00-\\u9fff]/g) || [];
   if (cnEnSpaceMatches.length > 0) {
-    console.warn("[WARN] Slide " + idx + " (" + (sl.navTag || sl.title) + ") 中西文/符号间存在空格 (" + cnEnSpaceMatches.length + " 处，须零空格): " + cnEnSpaceMatches.slice(0, 3).join(" | "));
+    console.log("[WARN] Slide " + idx + " (" + (sl.navTag || sl.title) + ") 中西文/符号间存在空格 (" + cnEnSpaceMatches.length + " 处，须零空格): " + cnEnSpaceMatches.slice(0, 3).join(" | "));
   }
   var slideVisLines = String(sl.html || "").replace(/<(br|\\/div|\\/p|\\/li|\\/tr)\\b[^>]*>/gi, "\\n").replace(/<[^>]+>/g, "").split("\\n");
   for (var svi = 0; svi < slideVisLines.length; svi++) {
