@@ -4,7 +4,14 @@
 
 做出来的东西是可以直接用的：Word 打开就能打印，课件在教室一体机的浏览器里全屏就能上课。
 
-> 第一次使用前，需要先由负责电脑的老师或技术人员按[文末的说明](#安装说明给负责安装的老师)装好。
+## 快速开始
+
+1. 下载或克隆完整仓库，并在智能体里打开仓库目录，或把它加入智能体可读取的工作区。
+2. 提供教材、试卷或学案，直接用下面表格里的说法交代任务。第一次使用时，可以把这段话加在任务前面。
+
+   > 请先读取仓库里的 `rules/AGENTS.md`，再按任务选择 `skills/` 中的技能并读取它的 `SKILL.md`。如果示例里有 `~/.gemini/config/` 路径，请使用仓库中对应的 `skills/<技能名>/` 或 `_math_shared/` 路径。需要子智能体时，有并行能力就按批次执行，否则按同样的批次依次完成并逐批验收。
+
+需要生成文件时，智能体还要能读取素材、运行对应脚本并写入输出目录。具体环境见[安装与运行](#安装与运行)。
 
 ## 能帮你做什么
 
@@ -104,38 +111,48 @@ Word 试卷里的原图、图注可以直接在 Word 里拖动、修改。学案
 
 ---
 
-## 安装说明（给负责安装的老师）
+## 安装与运行
 
-下面的内容是给负责装软件、维护这套技能的人看的，日常备课不需要看。
-
-### 安装
-
-这套技能目前给 Gemini 系列智能体使用，装在 `~/.gemini/config/` 下面。
+### 获取仓库
 
 ```bash
 git clone https://github.com/HaoranXIONG-edu/math-teaching-skills.git
 cd math-teaching-skills
-./install.sh
 ```
 
-`install.sh` 不复制文件，只建软链接指回仓库，以后在仓库里 `git pull` 就能更新。
+每个技能以 `SKILL.md` 为入口，采用 [Agent Skills](https://agentskills.io/specification) 的目录格式。请保留完整仓库结构，技能中的脚本和课件组件通过相对软链接共用 `_math_shared/` 下的文件。Windows 上请先开启开发者模式，再用 `git clone -c core.symlinks=true https://github.com/HaoranXIONG-edu/math-teaching-skills.git` 克隆，确保 Git 正确检出软链接。
+
+### 让智能体读取技能
+
+- **直接使用**。在可访问仓库的智能体会话中使用[快速开始](#快速开始)里的提示词即可。执行命令时，把示例中的 Gemini 技能路径换成仓库里相应技能的路径。例如，从仓库根目录运行 `python3 skills/math-worksheet-pipeline/scripts/build_worksheet.py spec.json`。如果在其他目录运行，请使用脚本的实际绝对路径，并按素材位置填写输入路径。
+- **自动发现**。支持 Agent Skills 的客户端可以按各自的文档注册完整技能目录。下表列的是常用的项目级发现目录。用目录软链接注册时，保留原始 checkout，确保客户端能读取链接目标。云端环境需能访问完整仓库和共享文件。使用技能时一起读取 `rules/AGENTS.md`。
+- **聊天中使用**。只有聊天界面时，可以上传对应的 `SKILL.md`、`rules/AGENTS.md`、技能引用的材料和题目，请智能体按流程给出教学设计、内容草稿或审阅意见。要生成和验收 Word、配图或交互课件，需要具备对应文件与脚本执行能力的环境。
+
+| 客户端 | 项目级技能目录 | 官方文档 |
+|---|---|---|
+| Codex | `.agents/skills/` | [Codex 技能目录](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills) |
+| Claude Code | `.claude/skills/` | [Claude Code 技能目录](https://code.claude.com/docs/en/skills#choose-where-skills-load) |
+| GitHub Copilot | `.github/skills/` | [GitHub Copilot 技能目录](https://docs.github.com/en/copilot/concepts/customizations/agent-skills#finding-and-storing-skills) |
+| Google Antigravity | `.agents/skills/` | [Antigravity 技能目录](https://antigravity.google/docs/skills/) |
+
+### Antigravity 安装脚本
+
+如果使用现有的 `~/.gemini/config/` 安装方式，可在仓库根目录运行 `./install.sh`。脚本创建指向仓库的软链接，在仓库里运行 `git pull` 即可更新。
 
 | 位置 | 链接的内容 |
 |---|---|
 | `~/.gemini/config/skills/` | `_math_shared`、`math-worksheet-pipeline`、`math-interactive-courseware`、`math-problem-explainer` |
 | `~/.gemini/config/plugins/polya-math-diagram/` | `rules/AGENTS.md`、`skills/math-exam-to-word`、`skills/polya-math-diagram` |
 
-- 这些位置原来有同名的普通文件或文件夹，会先移到 `~/.gemini/config/.backup_math_skills_<日期时间>/`；原来是软链接的直接替换。
-- 各 `SKILL.md` 里的命令路径都按上表的位置书写。智能体从别的目录读技能的话，要改 `install.sh` 开头的 `SKILLS_DIR`、`PLUGIN_DIR`，以及 `SKILL.md` 里的命令路径。
-- 卸载：删掉上表里的软链接，需要的话再从备份文件夹把原文件移回去。
-- Windows：仓库内部用软链接共享代码，Git for Windows 默认会把软链接检出成文本文件。要先开启开发者模式，用 `git clone -c core.symlinks=true ...` 克隆，再在 Git Bash 或 WSL 里运行 `install.sh`。
+- 同名普通文件或目录会移到 `~/.gemini/config/.backup_math_skills_<日期时间>/`，同名软链接会直接替换。
+- 卸载时删除表中的软链接，按需从备份目录恢复原文件。
 
 ### 依赖
 
 做 Word 和画图需要 Python 3 和三个包（建议装在虚拟环境里）：
 
 ```bash
-pip install python-docx pymupdf pillow
+python3 -m pip install python-docx pymupdf pillow
 ```
 
 讲评课件交付前要在真浏览器里实测（`classroom_audit.mjs`），需要 Node.js 和 Playwright，在放课件的工作目录里装一次：
@@ -174,7 +191,7 @@ Word 文档只记字体名，在老师电脑上用老师的字体显示，不用
 
 ```
 math-teaching-skills/
-├── install.sh            # 建软链接到 ~/.gemini/config
+├── install.sh            # Antigravity 专用软链接安装脚本
 ├── rules/AGENTS.md       # 共用排版规则，以及"什么任务用哪个技能"
 ├── _math_shared/         # 各技能共用的代码，只在这里改
 │   ├── word/             # 生成 Word、在原文件上修改、读取学案、图片和图注组合
@@ -200,6 +217,5 @@ ln -s ../../../_math_shared/word/新脚本.py 新脚本.py
 
 ### 已知限制
 
-- 命令路径写死为 `~/.gemini/config/...`，换别的智能体要改路径。
 - 没有 Word 或 LibreOffice 的机器没法把学案转成 PDF 核对分页，只能用 `estimate_layout.py` 估算，最终分页要在 Word 里确认。
 - 课件实测脚本能查排版和操作问题，查不出图画错了或答案算错了，这两类要靠验算和人工看截图。
