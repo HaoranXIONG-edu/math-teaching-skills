@@ -4,8 +4,6 @@
 
 做出来的东西是可以直接用的：Word 打开就能打印，课件在教室一体机的浏览器里全屏就能上课。
 
-[![数学备课流程演示：从几何示意图到学案与交互课件](docs/assets/math-teaching-skills-preview.svg)](https://haoranxiong-edu.github.io/#projects)
-
 ## 快速开始
 
 1. 下载或克隆完整仓库，并在智能体里打开仓库目录，或把它加入智能体可读取的工作区。
