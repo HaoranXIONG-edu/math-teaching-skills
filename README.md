@@ -135,16 +135,17 @@ cd math-teaching-skills
 | GitHub Copilot | `.github/skills/` | [GitHub Copilot 技能目录](https://docs.github.com/en/copilot/concepts/customizations/agent-skills#finding-and-storing-skills) |
 | Google Antigravity | `.agents/skills/` | [Antigravity 技能目录](https://antigravity.google/docs/skills/) |
 
-### Antigravity 安装脚本
+### 安装脚本（Antigravity / WorkBuddy）
 
-如果使用现有的 `~/.gemini/config/` 安装方式，可在仓库根目录运行 `./install.sh`。脚本创建指向仓库的软链接，在仓库里运行 `git pull` 即可更新。
+在仓库根目录运行 `./install.sh [gemini|workbuddy|all]`（默认 `gemini`）。脚本创建指向仓库的软链接，在仓库里运行 `git pull` 即可更新。
 
 | 位置 | 链接的内容 |
 |---|---|
-| `~/.gemini/config/skills/` | `_math_shared`、`math-worksheet-pipeline`、`math-interactive-courseware`、`math-problem-explainer` |
-| `~/.gemini/config/plugins/polya-math-diagram/` | `rules/AGENTS.md`、`skills/math-exam-to-word`、`skills/polya-math-diagram` |
+| `~/.gemini/config/skills/`（`gemini`） | `_math_shared`、`math-worksheet-pipeline`、`math-interactive-courseware`、`math-problem-explainer` |
+| `~/.gemini/config/plugins/polya-math-diagram/`（`gemini`） | `rules/AGENTS.md`、`skills/math-exam-to-word`、`skills/polya-math-diagram` |
+| `~/.workbuddy/skills/`（`workbuddy`） | `math-worksheet-pipeline`、`math-exam-to-word`、`polya-math-diagram`、`math-interactive-courseware`、`math-problem-explainer` |
 
-- 同名普通文件或目录会移到 `~/.gemini/config/.backup_math_skills_<日期时间>/`，同名软链接会直接替换。
+- 同名普通文件或目录会移到对应目录下的 `.backup_math_skills_<日期时间>/`，同名软链接会直接替换。
 - 卸载时删除表中的软链接，按需从备份目录恢复原文件。
 
 ### 依赖
@@ -191,7 +192,7 @@ Word 文档只记字体名，在老师电脑上用老师的字体显示，不用
 
 ```
 math-teaching-skills/
-├── install.sh            # Antigravity 专用软链接安装脚本
+├── install.sh            # 建软链接到 ~/.workbuddy/skills 或 ~/.gemini/config
 ├── rules/AGENTS.md       # 共用排版规则，以及"什么任务用哪个技能"
 ├── _math_shared/         # 各技能共用的代码，只在这里改
 │   ├── word/             # 生成 Word、在原文件上修改、读取学案、图片和图注组合

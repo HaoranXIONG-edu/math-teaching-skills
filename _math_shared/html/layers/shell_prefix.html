@@ -3475,10 +3475,10 @@ table.stem-data-table tr > th:first-child {
   background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 100%);
   color: #ffffff;
   font-weight: 700;
-  font-size: clamp(18px, 1.45vw, 24px);
+  font-size: clamp(24px, 1.75vw, 28px);
 }
 .layout-h-head > div {
-  padding: clamp(10px, 1.3vh, 15px) clamp(12px, 1.2vw, 18px);
+  padding: clamp(14px, 1.6vh, 18px) clamp(14px, 1.3vw, 20px);
   border-right: 1px solid rgba(255, 255, 255, 0.22);
   display: flex;
   align-items: center;
@@ -3494,7 +3494,7 @@ table.stem-data-table tr > th:first-child {
   border-top: 1.5px solid #e2e8f0;
   background: #ffffff;
   align-items: stretch;
-  min-height: clamp(56px, 7.2vh, 84px);
+  min-height: clamp(78px, 10vh, 112px);
   cursor: pointer;
   transition: background 0.16s ease;
 }
@@ -3506,13 +3506,15 @@ table.stem-data-table tr > th:first-child {
   box-shadow: inset 5px 0 0 #2563eb;
 }
 .layout-h-cell {
-  padding: clamp(10px, 1.3vh, 16px) clamp(12px, 1.3vw, 20px);
+  padding: clamp(14px, 1.7vh, 22px) clamp(14px, 1.3vw, 20px);
   border-right: 1px solid #e2e8f0;
-  font-size: clamp(18px, 1.4vw, 23px);
+  font-size: clamp(24px, 1.85vw, 30px);
   line-height: 1.5;
   color: #0f172a;
   display: flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -3525,6 +3527,15 @@ table.stem-data-table tr > th:first-child {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
+  text-align: center;
+}
+.layout-h-cell .fraction {
+  font-size: 0.96em;
+}
+.layout-h-table.is-left .layout-h-cell:not(.is-key),
+.layout-h-table.is-left .layout-h-cell:not(.is-key) .layout-h-cell-body {
+  justify-content: flex-start;
+  text-align: left;
 }
 .layout-h-cell.is-key {
   justify-content: center;
@@ -3534,12 +3545,12 @@ table.stem-data-table tr > th:first-child {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(5px, 0.6vh, 7px) clamp(12px, 1vw, 16px);
+  padding: clamp(7px, 0.8vh, 10px) clamp(18px, 1.4vw, 24px);
   border-radius: 999px;
   background: #eff6ff;
   border: 1.5px solid #bfdbfe;
   color: #1e3a8a;
-  font-size: clamp(17px, 1.35vw, 21px);
+  font-size: clamp(22px, 1.65vw, 27px);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -3552,7 +3563,7 @@ table.stem-data-table tr > th:first-child {
 .layout-h-cell.is-cell-locked > * { opacity: 0; }
 .layout-h-cell.is-cell-locked::after {
   content: '?'; position: absolute; inset: 10px 14px; border: 1.5px dashed #cbd5e1; border-radius: 8px;
-  display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 22px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 28px; font-weight: 800;
 }
 .layout-h-cell.is-cell-active { box-shadow: inset 0 0 0 3px #f59e0b; border-radius: 8px; }
 .layout-h-row.is-locked {
@@ -3580,12 +3591,12 @@ table.stem-data-table tr > th:first-child {
   font-weight: 700;
 }
 .layout-h-summary {
-  padding: 12px 20px;
+  padding: 14px 22px;
   border-radius: 11px;
   background: #f0fdf4;
   border: 1.5px solid #86efac;
   border-left: 6px solid #16a34a;
-  font-size: 22px;
+  font-size: 26px;
   line-height: 1.46;
   color: #0f172a;
 }
@@ -5334,15 +5345,17 @@ window.cwFitPptLines = function(root) {
 
 window.pptExampleLayout = function(cfg) {
   const step = Number(cfg.step || 0);
+  const it = (!cfg.uprightLetters && typeof window.cwItalicizeLetters === 'function') ? window.cwItalicizeLetters : (s => s);
   const linesHtml = (cfg.lines || []).map((ln, idx) => {
     const reqStep = (typeof ln === "object" && ln.step !== undefined) ? ln.step : (idx + 1);
-    const html = (typeof ln === "object") ? ln.html : ln;
+    const rawHtml = (typeof ln === "object") ? ln.html : ln;
+    const html = it(rawHtml);
     const vis = step >= reqStep;
     const kind = (typeof ln === "object" && /^(given|reason|conclude)$/.test(ln.kind || "")) ? ` ppt-ex-line--${ln.kind}` : "";
     return `<div class="ppt-ex-line${kind} ${vis ? "" : "is-hidden"}">${html}</div>`;
   }).join("");
   /* 第 0 步只显示面向学生的思考提问（cfg.prompt）；操作提示已在「讲解进度」条中，不再占用学生看的版面 */
-  const hint = (step === 0 && cfg.prompt) ? `<div class="ppt-ex-hint ppt-ex-think">想一想：${cfg.prompt}</div>` : "";
+  const hint = (step === 0 && cfg.prompt) ? `<div class="ppt-ex-hint ppt-ex-think">想一想：${it(cfg.prompt)}</div>` : "";
   const hasMedia = Boolean(cfg.rightSvg && String(cfg.rightSvg).trim());
   return `<div class="ppt-ex-wrap${hasMedia ? "" : " is-full"}">
     <div class="ppt-ex-lines">${hint}${linesHtml}</div>
@@ -5692,11 +5705,11 @@ window.formalProofStep = function(lines) {
    用法：window.pptChoices({ options: ['3', '4', '6', '8'], answer: 2, explain: '中心角 360°÷6=60°', reveal: step >= 3, cols: 4 }) */
 window.pptChoices = function(cfg) {
   const opts = cfg.options || [], ans = Number(cfg.answer), letters = 'ABCDEFGH';
-  const esc = t => String(t == null ? '' : t).replace(/"/g, '&quot;');
+  const esc = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const colStyle = cfg.cols ? ` style="grid-template-columns:repeat(${Number(cfg.cols)},minmax(0,1fr))"` : '';
   return `<div class="quiz ppt-choices" data-correct="${ans}" data-retry="${esc(cfg.retry || '')}"${colStyle}>${opts.map((o, i) =>
-    `<button type="button" class="option${cfg.reveal && i === ans ? ' correct' : ''}" data-option="${i}"><b>${letters[i]}</b><span>${o}</span></button>`).join('')}</div>` +
-    `<div class="feedback" aria-live="polite" data-explain="${esc('✅ 正确！' + (cfg.explain || ''))}">${cfg.reveal ? '✅ 正确答案：' + letters[ans] + (cfg.explain ? '。' + cfg.explain : '') : ''}</div>`;
+    `<button type="button" class="option${cfg.reveal && i === ans ? ' correct' : ''}" data-option="${i}"><b class="upright">${letters[i]}</b><span>${o}</span></button>`).join('')}</div>` +
+    `<div class="feedback" aria-live="polite" data-explain="${esc('✅ 正确！' + (cfg.explain || ''))}">${cfg.reveal ? '✅ 正确答案：<span class="upright">' + letters[ans] + '</span>' + (cfg.explain ? '。' + cfg.explain : '') : ''}</div>`;
 };
 
 window.renderChoices = function(items, cols) {
@@ -6221,7 +6234,7 @@ window.cwItalicizeLetters = (function() {
     if (typeof html !== 'string' || !/[A-Za-z]/.test(html.replace(/<[^>]*>|&[a-zA-Z#0-9]+;/g, ''))) return html;
     const stack = [];
     let skip = 0;
-    return html.split(/(<[^>]*>)/).map(part => {
+    return html.split(/(<(?:[^>"']|"[^"]*"|'[^']*')*>)/).map(part => {
       if (part.startsWith('<')) {
         const m = part.match(/^<\s*(\/)?\s*([a-zA-Z0-9]+)/);
         if (!m || /\/>$/.test(part)) return part;
@@ -6241,8 +6254,11 @@ window.cwItalicizeLetters = (function() {
       return part.replace(/&[a-zA-Z]+;|&#\d+;|[A-Za-z]+/g, (w, off, str) => {
         if (w.charAt(0) === '&') return w;
         if (ALWAYS_UPRIGHT.has(w)) return w;
+        const fnM = w.match(/^(sin|cos|tan|cot|sec|csc|log|ln|lg)([A-Z]+|[xyz])$/);
+        if (fnM) return `${fnM[1]}<i class="m">${fnM[2]}</i>`;
         const before = str.slice(0, off), after = str.slice(off + w.length);
         if (UNIT_AFTER_NUM.has(w) && /\d\)?$/.test(before)) return w;
+        if (/^[A-H]$/.test(w) && /(?:选|答案[：:])$/.test(before)) return w;
         if (/^[A-H]$/.test(w) && /^[．.、]/.test(after) && !/[A-Za-z∠△]$/.test(before)) return w;   // 选项字母 A．
         return `<i class="m">${w}</i>`;
       });
@@ -6254,7 +6270,7 @@ window.defineSlide = function(cfg) {
   window.UNIT1_THEOREM_SLIDES = window.UNIT1_THEOREM_SLIDES || [];
   if (cfg && !cfg.cover && !cfg.uprightLetters) {
     const it = window.cwItalicizeLetters;
-    ['stem', 'fullStem', 'prompt'].forEach(k => { if (typeof cfg[k] === 'string') cfg[k] = it(cfg[k]); });
+    ['stem', 'fullStem', 'prompt', 'summary'].forEach(k => { if (typeof cfg[k] === 'string') cfg[k] = it(cfg[k]); });
     if (Array.isArray(cfg.steps)) {
       cfg.steps = cfg.steps.map(st => {
         if (typeof st === 'string') return it(st);
@@ -6327,7 +6343,8 @@ window.defineSlide = function(cfg) {
     const gridCols = rawColWidths || (headers.length >= 3 ? `0.95fr ${headers.slice(1).map(() => '1.35fr').join(' ')}` : headers.map(() => '1fr').join(' '));
     const headHTML = `<div class="layout-h-head" style="grid-template-columns:${gridCols};">${headers.map(h => `<div>${window.formatInlineMathHTML(h)}</div>`).join('')}</div>`;
     const summaryHTML = cfg.summary ? `<div class="layout-h-summary" id="layoutHSummary" hidden>${cfg.summary}</div>` : '';
-    stepsHTML = `<div class="layout-h-wrap"><div class="layout-h-table" id="layoutHTable" data-grid-cols="${gridCols}">${headHTML}<div id="layoutHRows"></div></div>${summaryHTML}</div>`;
+    const alignCls = cfg.align === 'left' ? ' is-left' : '';
+    stepsHTML = `<div class="layout-h-wrap"><div class="layout-h-table${alignCls}" id="layoutHTable" data-grid-cols="${gridCols}">${headHTML}<div id="layoutHRows"></div></div>${summaryHTML}</div>`;
   } else if (layout === 'layout-i') {
     stepsHTML = '';
   } else if (layout === 'layout-ppt') {
@@ -6428,7 +6445,10 @@ window.defineSlide = function(cfg) {
       const stg = root.querySelector('#layoutPptStage');
       if (stg) {
         if (typeof cfg.renderBody === 'function') {
-          stg.innerHTML = cfg.renderBody(step, state, root) || '';
+          const rawBody = cfg.renderBody(step, state, root) || '';
+          stg.innerHTML = (!cfg.uprightLetters && typeof window.cwItalicizeLetters === 'function')
+            ? window.cwItalicizeLetters(rawBody)
+            : rawBody;
         } else {
           const autoLines = steps.map((st, idx) => ({
             step: idx + 1,

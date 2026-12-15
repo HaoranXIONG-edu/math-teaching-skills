@@ -46,6 +46,7 @@ BLOCK 类型：
   {"type":"spacer","cm":1.2}                         # 精确高度空白段
 """
 import argparse
+import copy
 import json
 import math
 import os
@@ -230,18 +231,37 @@ class WorksheetBuilder:
         hdr = self.doc.sections[0].header
         patched = False
         for p in hdr.paragraphs:
-            for r in p.runs:
-                for t in r._r.findall(qn("w:t")):
-                    txt = t.text or ""
-                    if "第二章" in txt:
-                        t.text = txt.replace("第二章", self.chapter)
-                        patched = True
-                    elif "反比例函数" in txt:
-                        t.text = txt.replace("反比例函数", self.chapter_name)
-                        patched = True
-                    elif txt.strip() == "第二章　" or txt.strip() == "第二章 ":
-                        t.text = txt.replace("第二章", self.chapter)
-                        patched = True
+            full_txt = "".join(t.text or "" for t in p._p.iter() if t.tag == qn("w:t"))
+            if "第二章" in full_txt or "反比例函数" in full_txt:
+                p_el = p._p
+                pPr = p_el.find(qn("w:pPr"))
+                keep_runs = []
+                text_rPr = None
+                for child in list(p_el):
+                    if child.tag == qn("w:r"):
+                        has_draw = child.find(qn("w:drawing")) is not None or child.find(qn("w:pict")) is not None
+                        if has_draw:
+                            keep_runs.append(child)
+                        elif text_rPr is None:
+                            rPr = child.find(qn("w:rPr"))
+                            if rPr is not None:
+                                text_rPr = copy.deepcopy(rPr)
+                for child in list(p_el):
+                    p_el.remove(child)
+                if pPr is not None:
+                    p_el.append(pPr)
+                for kr in keep_runs:
+                    p_el.append(kr)
+                lead = min(40, max(32, 36 + (9 - len(self.chapter_name))))
+                new_r = OxmlElement("w:r")
+                if text_rPr is not None:
+                    new_r.append(text_rPr)
+                new_t = OxmlElement("w:t")
+                new_t.set(qn("xml:space"), "preserve")
+                new_t.text = f"{' ' * lead}北师大版九年级下册      {self.chapter} {self.chapter_name}           主备人：熊浩然"
+                new_r.append(new_t)
+                p_el.append(new_r)
+                patched = True
         if not patched:
             print("[警告] 页眉未检测到章名占位（第二章 / 反比例函数），请人工确认模板页眉")
         # 页眉不塞课题：模板若已带课题，这里不做追加（TL-2）
@@ -319,8 +339,38 @@ class WorksheetBuilder:
         return wb.add_para(self.doc, text, size_pt=10.5, after_twips=after, left_indent_twips=indent)
 
     def opts(self, items, after=40, indent=340):
-        for it in items:
-            wb.add_para(self.doc, it, size_pt=10.5, after_twips=after, left_indent_twips=indent)
+        import re as _re
+        avail_cm = self.printable_cm - (indent / 567.0)
+        def _vis_w(s):
+            vis = _re.sub(r"\\[a-zA-Z]+", "X", s.replace("$", ""))
+            return text_width_cm(vis, 10.5)
+        max_w = max((_vis_w(it) for it in items), default=0.0)
+        if len(items) == 4 and max_w <= (avail_cm / 4.0) - 0.5:
+            cols = 4
+        elif len(items) == 4 and max_w <= (avail_cm / 2.0) - 0.5:
+            cols = 2
+        else:
+            cols = 1
+
+        if cols == 1:
+            for it in items:
+                wb.add_para(self.doc, it, size_pt=10.5, after_twips=after, left_indent_twips=indent)
+            return
+
+        step_tw = int(round((avail_cm / cols) * 567))
+        for start in range(0, len(items), cols):
+            row_items = items[start:start + cols]
+            p = self.doc.add_paragraph()
+            deb.set_paragraph_spacing(p, before_twips=0, after_twips=after, line_twips=320, left_indent_twips=indent)
+            pPr = p._p.get_or_add_pPr()
+            tabs = OxmlElement("w:tabs")
+            for k in range(1, cols):
+                tab = OxmlElement("w:tab")
+                tab.set(qn("w:val"), "left")
+                tab.set(qn("w:pos"), str(indent + k * step_tw))
+                tabs.append(tab)
+            pPr.append(tabs)
+            deb.fill_rich_paragraph(p, "\t".join(row_items), size_pt=10.5)
 
     def blank(self, n=3, keep=False):
         """作答留白。keep=True 时除最后一段外逐段 keepNext，使"题干+图+留白"整组不拆页。"""
@@ -416,28 +466,62 @@ class WorksheetBuilder:
             self.keep_next(p if caption is None else self.doc.paragraphs[-1])
         return p
 
-    def qfig(self, lines, name, height_cm, blanks=3):
-        """题干 + 右浮动图（WPS 清爽模式：仅 wrapSquare 右对齐浮动，不锁 right_indent、不插 spacer、空行不加 keepNext）。"""
+    def qfig(self, lines, name, height_cm, blanks=3, placement="auto"):
+        """题干 + 智能三模式配图（beside 短题干并排 / below_right 长题干右下留白区 / below_center 超宽图居中）。"""
         width_cm = self._fig_w(name, height_cm)
         avail_cm = self.printable_cm - (width_cm + FIG_RIGHT_PAD_CM)
-        text_h = 0.0
+
+        mode = placement
+        if mode == "auto":
+            if width_cm > 5.8:
+                mode = "below_center"
+            elif width_cm <= 4.0 and len(lines) >= 2 and all(para_h_cm(ln, avail_cm) <= 1.25 for ln in lines):
+                mode = "beside"
+            else:
+                mode = "below_right"
+
+        if mode == "below_center":
+            for idx, line in enumerate(lines):
+                p = self.doc.add_paragraph()
+                deb.set_paragraph_spacing(p, before_twips=0, after_twips=60, line_twips=320)
+                self.keep_next(p)
+                deb.fill_rich_paragraph(p, line, size_pt=10.5)
+            self.img(name, height_cm, align="center", after=60, keep=False)
+            if blanks > 0:
+                self.blank(blanks, keep=False)
+            return
+
+        if mode == "beside":
+            text_h = 0.0
+            for idx, line in enumerate(lines):
+                p = self.doc.add_paragraph()
+                deb.set_paragraph_spacing(p, before_twips=0, after_twips=60, line_twips=320)
+                if idx == 0:
+                    wb.add_right_floating_picture(p, self._fig(name), width_cm, printable_cm=self.printable_cm, v_offset_cm=0.15)
+                if idx < len(lines) - 1:
+                    self.keep_next(p)
+                deb.fill_rich_paragraph(p, line, size_pt=10.5)
+                text_h += para_h_cm(line, avail_cm)
+            min_blanks = math.ceil(max(0.0, height_cm + 0.2 - text_h) / BLANK_CM)
+            actual_blanks = max(blanks, min_blanks)
+            if actual_blanks > 0:
+                self.blank(actual_blanks, keep=False)
+            return
+
+        # below_right: 全宽排完题干，图右置于下方作答留白区
         for idx, line in enumerate(lines):
             p = self.doc.add_paragraph()
             deb.set_paragraph_spacing(p, before_twips=0, after_twips=60, line_twips=320)
-            if idx == 0:
-                wb.add_right_floating_picture(p, self._fig(name), width_cm, printable_cm=self.printable_cm)
-            if idx < len(lines) - 1:
-                self.keep_next(p)   # 仅多行题干内部防腰斩，不锁住后续作答空行
+            self.keep_next(p)
             deb.fill_rich_paragraph(p, line, size_pt=10.5)
-            text_h += para_h_cm(line, avail_cm)
-        # 若留白高度不足图高，自动用普通空行补足行数（不插不可编辑的 spacer_cm）
-        min_blanks = math.ceil(max(0.0, height_cm + 0.1 - text_h) / BLANK_CM)
-        actual_blanks = max(blanks, min_blanks)
-        if actual_blanks > 0:
-            self.blank(actual_blanks, keep=False)
+        min_blanks = math.ceil((height_cm + 0.25) / BLANK_CM)
+        actual_blanks = max(1, blanks, min_blanks)
+        self.blank(actual_blanks, keep=False)
+        first_blank = self.doc.paragraphs[-actual_blanks]
+        wb.add_right_floating_picture(first_blank, self._fig(name), width_cm, printable_cm=self.printable_cm, v_offset_cm=0.05)
 
     def brain(self, text, name=None, height_cm=2.9, blanks=2):
-        """前置大脑思考图标的追问块（可选右侧配图，WPS 清爽模式）。"""
+        """前置大脑思考图标的追问块（若有配图，先全宽排完追问文字，再右置于下方留白区）。"""
         icon_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "brain_icon.png")
         p = self.doc.add_paragraph()
         deb.set_paragraph_spacing(p, before_twips=0, after_twips=60, line_twips=320)
@@ -445,11 +529,16 @@ class WorksheetBuilder:
             r = p.add_run()
             r.add_picture(icon_path, width=Cm(0.55), height=Cm(0.55))
             p.add_run(" ")
-        if name:
-            width_cm = self._fig_w(name, height_cm)
-            wb.add_right_floating_picture(p, self._fig(name), width_cm, printable_cm=self.printable_cm)
         deb.fill_rich_paragraph(p, text, size_pt=10.5)
-        if blanks > 0:
+        if name:
+            self.keep_next(p)
+            width_cm = self._fig_w(name, height_cm)
+            min_blanks = math.ceil((height_cm + 0.25) / BLANK_CM)
+            actual_blanks = max(1, blanks, min_blanks)
+            self.blank(actual_blanks, keep=False)
+            first_blank = self.doc.paragraphs[-actual_blanks]
+            wb.add_right_floating_picture(first_blank, self._fig(name), width_cm, printable_cm=self.printable_cm, v_offset_cm=0.05)
+        elif blanks > 0:
             self.blank(blanks, keep=False)
         return p
 
@@ -651,7 +740,8 @@ class WorksheetBuilder:
             elif t == "spacer":
                 self.spacer_cm(blk["cm"])
             elif t == "qfig":
-                self.qfig(blk["lines"], blk["name"], blk.get("height_cm", 3.2), blk.get("blanks", 3))
+                self.qfig(blk["lines"], blk["name"], blk.get("height_cm", 3.2), blk.get("blanks", 3),
+                          placement=blk.get("placement", "auto"))
             elif t == "brain":
                 self.brain(blk["text"], blk.get("name"), blk.get("height_cm", 2.9), blk.get("blanks", 2))
             elif t == "subtitle":

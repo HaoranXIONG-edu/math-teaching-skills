@@ -33,6 +33,7 @@ UPRIGHT_TOKENS = {
     "Rt", "sin", "cos", "tan", "cot", "cm", "mm", "km", "kg", "mg",
     "min", "Pa", "kPa", "Ω", "SAS", "ASA", "AAS", "SSS", "HL",
 }
+DIGIT_FOLLOWED_UNITS = {"m", "s", "h", "g", "L", "N", "W", "J", "V", "A", "dm", "mL"}
 
 
 class TextbookFigure:
@@ -409,7 +410,7 @@ class TextbookFigure:
                 while j < n and text[j].isalpha():
                     j += 1
                 word = text[i:j]
-                if word in UPRIGHT_TOKENS:
+                if word in UPRIGHT_TOKENS or (word in DIGIT_FOLLOWED_UNITS and i > 0 and text[i - 1].isdigit()):
                     tokens.append((word, "F_REG"))
                 else:
                     tokens.append((word, "F_ITA"))

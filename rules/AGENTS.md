@@ -13,7 +13,7 @@
   - **相似证明禁令**：全等（`≌`）可标注 `（SAS）` 等，相似（`∽` / “相似”）后严禁附加 `（AA）`、`（SAS）` 等括号记号。
 - **教学用语规范**：严禁出现“秒杀”、“秒得”、“秒解”、“大招”等口语化词汇，统一使用“快速求出”、“直接求得”、“化简求解”等严谨表述。
 
-## 2. 按任务路由到对应技能（具体产出格式见各技能 `SKILL.md`，共享底座位于 `~/.gemini/config/skills/_math_shared/`）
+## 2. 按任务路由到对应技能（具体产出格式见各技能 `SKILL.md`，共享底座位于仓库 `_math_shared/`）
 - **学生学案（`.docx`）新建、优化与审计**：使用 `math-worksheet-pipeline`（40 分钟容量守恒、四大板块、反循环证明、反例先行、`textbook_figure_engine.py` 600 DPI 真矢量绘图、原地 XML 修补与印前门禁）。
 - **试卷转 Word / 独立配图重绘 / 每周四统考 6 页标准卷**：使用 `math-exam-to-word`（通用 JSON 驱动 `docx_exam_builder.py` + `textbook_figure_engine.py`，配图 $\ge 3$ 张时并发子智能体绘制；每周四限时训练/统考启用 `references/weekly-exam-preset.md` 6 页零表格、PDF 原图提取与 `<wpg:wgp>` 组合图注预设）。
 - **波利亚四步法解题讲义图**：使用 `polya-math-diagram`（2600×2160 px，数字角 `∠1, ∠2` 图文联动，大字号标准卷面推导）。

@@ -62,7 +62,7 @@ description: >-
 所有配图就绪后，执行以下命令秒级合成最终 Word 文档：
 ```bash
 python3 \
-  ~/.gemini/config/plugins/polya-math-diagram/skills/math-exam-to-word/scripts/docx_exam_builder.py \
+  <本技能目录>/scripts/docx_exam_builder.py \
   exam_data.json output.docx
 ```
 
@@ -72,7 +72,7 @@ python3 \
 
 ```python
 import os, sys
-sys.path.insert(0, os.path.expanduser("~/.gemini/config/plugins/polya-math-diagram/skills/math-exam-to-word/scripts"))
+sys.path.insert(0, "<本技能目录>/scripts")  # 替换为本 SKILL.md 所在目录下的 scripts 路径
 from exam_figure_engine import ExamFigure
 
 # 1. 创建 2400px (300 DPI) 画布并传入真实数学坐标 (y 轴向上为正)

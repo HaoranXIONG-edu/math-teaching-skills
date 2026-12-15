@@ -142,7 +142,7 @@ for (let i = 0; i < total; i++) {
           if (ok.test(x)) return;
           const i = txt.indexOf(x), before = txt.slice(0, i), after = txt.slice(i + x.length);
           if (/^[msghL]$/.test(x) && /\d\)?$/.test(before)) return;
-          if (/^[A-H]$/.test(x) && /^[．.、]/.test(after)) return;
+          if (/^[A-H]$/.test(x) && (/(?:选|答案[：:])$/.test(before) || /^[．.、]/.test(after))) return;
           out.add(x);
         });
       }

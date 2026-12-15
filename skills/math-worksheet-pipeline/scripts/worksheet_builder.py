@@ -154,7 +154,7 @@ def add_picture_exact(paragraph, img_path: str, width_cm: float):
     run.add_picture(img_path, width=Cm(width_cm), height=Cm(height_cm))
 
 
-def add_right_floating_picture(paragraph, img_path: str, width_cm: float, printable_cm: float = None):
+def add_right_floating_picture(paragraph, img_path: str, width_cm: float, printable_cm: float = None, v_offset_cm: float = 0.0):
     with Image.open(img_path) as im:
         w_px, h_px = im.size
     height_cm = width_cm * (h_px / w_px)
@@ -195,7 +195,7 @@ def add_right_floating_picture(paragraph, img_path: str, width_cm: float, printa
     posV = OxmlElement("wp:positionV")
     posV.set("relativeFrom", "paragraph")
     offV = OxmlElement("wp:posOffset")
-    offV.text = "0"
+    offV.text = str(int(round(v_offset_cm * 360000)))
     posV.append(offV)
     anchor.append(posV)
 

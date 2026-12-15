@@ -1075,7 +1075,13 @@ def fill_rich_paragraph(p, raw_text: str, bold=False, size_pt=None, auto_clean_s
 
 def disable_autospace(p):
     """关闭 Word 自动在中西文与数字之间添加隐形空格的行为 (w:autoSpaceDE / w:autoSpaceDN = 0)"""
-    pPr = p._p.get_or_add_pPr()
+    if hasattr(p._p, "get_or_add_pPr"):
+        pPr = p._p.get_or_add_pPr()
+    else:
+        pPr = p._p.find(qn("w:pPr"))
+        if pPr is None:
+            pPr = OxmlElement("w:pPr")
+            p._p.insert(0, pPr)
     for tag in ("w:autoSpaceDE", "w:autoSpaceDN"):
         old = pPr.find(qn(tag))
         if old is not None:

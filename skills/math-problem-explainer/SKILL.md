@@ -108,7 +108,7 @@ description: Use this skill whenever the user asks to create an HTML explanation
 ## 四、文字排版与公式避坑
 
 1. **中西文零空格**：中文与字母、数字、运算符、单位之间严禁加空格；严禁出现“秒杀”、“秒得”、“大招”等口语。
-2. **变量一律斜体（壳子自动处理）**：`stem`、`fullStem`、`prompt` 和 `steps` 里的拉丁字母由壳子自动转成 Times New Roman 斜体，直接写 `AB=2`、`∠ABE`、`y=ax²+1` 即可，`data-ans` 同样自动处理。以下保持正体，也无需手动处理：数字后的单位（`0.3m`、`5cm`）、函数名（`sin`、`log`）、判定缩写（`SAS`、`HL`）、单独的选项字母（`A．`）。需要正体时：个别字母包 `<span class="upright">A</span>`；整页都是代号而不是变量（如概率题的卡片 `A`～`D`）时，`defineSlide` 传 `uprightLetters: true`。验收脚本会扫描板书和题干，列出仍是正体的字母。
+2. **变量一律斜体（壳子自动处理）**：`stem`、`fullStem`、`prompt`、`steps` 以及 `renderBody` 返回内容与 `pptExampleLayout` 动态行里的拉丁字母均由壳子 `cwItalicizeLetters` 自动转成 Times New Roman 斜体，直接写 `AB=2`、`∠ABE`、`y=ax²+1`、`sinA` 即可，`data-ans` 同样自动处理。`sinA`、`cosB`、`tanC` 等零空格函数+字母组合会自动拆分为正体函数名+斜体字母；以下保持正体，也无需手动处理：数字后的单位（`0.3m`、`5cm`）、函数名（`sin`、`log`）、判定缩写（`SAS`、`HL`）、选项字母（`A．`、`选A`、`pptChoices` 选项徽标）。需要正体时：个别字母包 `<span class="upright">A</span>`；整页都是代号而不是变量（如概率题的卡片 `A`～`D`）时，`defineSlide` 传 `uprightLetters: true`。验收脚本会扫描板书和题干，列出仍是正体的字母。
 3. **根号内上标**：因 `.sqrt > span` 为 `inline-flex`，根号内含上标时**必须**包裹 `<span style="display:inline;">`，否则 `<sup>2</sup>` 会失效平齐。例如 `5<sup>2</sup>−4<sup>2</sup>` 写为：
    `<span class="sqrt"><span class="num"><span style="display:inline;">5<sup>2</sup>−4<sup>2</sup></span></span></span>`
 4. **`data-ans` 单引号与平方写法**：`data-ans` 内含 HTML 时必须用单引号 `data-ans='...'`；平方统一写 `<sup>2</sup>`（禁止裸 Unicode `²`，否则回填会丢失）。
