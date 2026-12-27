@@ -66,14 +66,23 @@ function eyebrowBar(s){
     }
   });
   if (peers.length <= 1) return `<div class="eyebrow"></div>`;
-  const pillsHTML = peers.map(p =>
+  let show = peers;
+  let lead = '', tail = '';
+  if (peers.length > 6) {
+    const curPos = Math.max(0, peers.findIndex(p => p.idx === index));
+    const start = Math.max(0, Math.min(curPos - 2, peers.length - 5));
+    show = peers.slice(start, start + 5);
+    if (start > 0) lead = `<span class="subnav-ellipsis" title="前面还有 ${start} 页">…</span>`;
+    if (start + 5 < peers.length) tail = `<span class="subnav-ellipsis" title="后面还有 ${peers.length - start - 5} 页">…</span>`;
+  }
+  const pillsHTML = show.map(p =>
     `<button type="button" class="subnav-pill ${p.idx===index?'active':''}" data-jump="${p.idx}">${p.tag}</button>`
   ).join('');
-  return `<div class="eyebrow"><div class="eyebrow-pills">${pillsHTML}</div></div>`;
+  return `<div class="eyebrow"><div class="eyebrow-pills">${lead}${pillsHTML}${tail}</div></div>`;
 }
 let index=0,simState={},raf=0,playing=false,currentSimType=null;
 // 顶层 let/const 不会挂到 window：画板等前置代码必须经此读取当前页、步骤与参数
-window.cwRuntime={get index(){return index},get simState(){return simState},get slides(){return slides},get currentSlide(){return slides[index]},refreshCurrentSlide(){if(currentSimType&&ALL_SIMS[currentSimType]){runSimFn(ALL_SIMS[currentSimType],simState,false);syncSlideProgression(simState);bindSimControls(currentSimType);}}};
+window.cwRuntime={get index(){return index},get simState(){return simState},get slides(){return slides},get currentSlide(){return slides[index]},refreshCurrentSlide(){if(currentSimType&&ALL_SIMS[currentSimType]){runSimFn(ALL_SIMS[currentSimType],simState,false);syncSlideProgression(simState);bindSimControls(currentSimType);}},refreshSceneOnly(){if(!(currentSimType&&ALL_SIMS[currentSimType]))return;const ctrlBox=document.querySelector('#controls');if(ctrlBox){Object.defineProperty(ctrlBox,'innerHTML',{configurable:true,get(){return '';},set(){}});try{runSimFn(ALL_SIMS[currentSimType],simState,false);syncSlideProgression(simState);}finally{delete ctrlBox.innerHTML;}}else{runSimFn(ALL_SIMS[currentSimType],simState,false);syncSlideProgression(simState);}const fb=document.getElementById('pptFbContent'),sl=slides[index];if(fb&&sl&&typeof sl._renderScene==='function'&&fb.closest('.ppt-fullscreen-board:not([hidden])')){fb.innerHTML=sl._renderScene(Number(simState.step||0),simState,document.getElementById('content')||document)||'';}}};
 const slideStepMemory=new Map();
 const $=s=>document.querySelector(s);
 const fmt=(v,n=2)=>Number(v).toFixed(n);
@@ -935,6 +944,18 @@ function bindSimControls(type){
         bindSimControls(type);
       };
     });
+    slideRoot.querySelectorAll('[data-h-cell]').forEach(el => {
+      el.onclick = e => {
+        e.stopPropagation();
+        const n = Number(el.getAttribute('data-h-cell') || 0);
+        if (!n) return;
+        if (!simState._openCells) simState._openCells = {};
+        simState._openCells[n] = !simState._openCells[n];
+        runSimFn(fn, simState, false);
+        syncSlideProgression(simState);
+        bindSimControls(type);
+      };
+    });
   }
 
   ctrlBox.querySelectorAll('[data-mode-key]').forEach(mBtn => {
@@ -1140,13 +1161,6 @@ function setupScreen(){
   fitContent();
 }
 
-function closeFullStemModal(silent){
-  const ov=$('#fullStemOverlay');
-  if(!ov||ov.hidden){window._fullStemOpen=false;return;}
-  ov.hidden=true;
-  window._fullStemOpen=false;
-  if(!silent&&typeof redrawInk==='function')redrawInk();
-}
 function toggleClueEl(clue, forceActive){
   if(!clue)return;
   const next=(forceActive===undefined)?!clue.classList.contains('active'):Boolean(forceActive);
@@ -1166,41 +1180,7 @@ function toggleClueEl(clue, forceActive){
     badge.hidden=true;
   }
 }
-function openFullStemModal(){
-  const s=slides[index];
-  if(!s||!s.fullStem)return;
-  const ov=$('#fullStemOverlay'),body=$('#fullStemBody');
-  if(!ov||!body)return;
-  let figHtml='';
-  if(typeof s._renderScene==='function'){
-    try{figHtml=s._renderScene(0,{})||'';}catch(_){}
-  }
-  if(figHtml){
-    body.classList.add('has-fig');
-    body.innerHTML=`<div class="full-stem-text">${s.fullStem}</div><div class="full-stem-fig">${figHtml}</div>`;
-  }else{
-    body.classList.remove('has-fig');
-    body.innerHTML=s.fullStem;
-  }
-  body.querySelectorAll('.clue').forEach(c=>{
-    c.addEventListener('click',e=>{e.stopPropagation();toggleClueEl(c);});
-  });
-  ov.hidden=false;
-  window._fullStemOpen=true;
-  if(typeof redrawInk==='function')redrawInk();
-}
-$('#fullStemClose')?.addEventListener('click',()=>closeFullStemModal(false));
-$('#fullStemNextClue')?.addEventListener('click',()=>{
-  const next=$('#fullStemBody')?.querySelector('.clue:not(.active)');
-  if(next)toggleClueEl(next,true);
-});
-$('#fullStemAllClue')?.addEventListener('click',()=>{
-  $('#fullStemBody')?.querySelectorAll('.clue').forEach(c=>toggleClueEl(c,true));
-});
-$('#fullStemResetClue')?.addEventListener('click',()=>{
-  $('#fullStemBody')?.querySelectorAll('.clue').forEach(c=>toggleClueEl(c,false));
-});
-function render(){closeFullStemModal(true);document.body.classList.remove('board-blank-mode');cancelAnimationFrame(raf);playing=false;const s=slides[index];const courseFormatted=formatCourseTitleHTML(window.COURSEWARE_TITLE||COURSE_RAW_TITLE);$('#content').innerHTML=`<section class="slide ${s.cover?'cover':''}">${flowbar(s)}${s.cover?'':`<div class="slide-head-bar"><h2>${s.title}</h2>${eyebrowBar(s)}</div>`}<div class="slide-body">${s.html}</div><div class="subfoot"><span>${courseFormatted} · ${getPhasePair(s)[0]}</span><span>${String(index+1).padStart(2,'0')} / ${slides.length}</span></div></section>`;$('#pageCount').textContent=`${index+1} / ${slides.length}`;$('#slideTitle').innerHTML=`${getPhasePair(s)[0]} · ${s.title}`;$('#prev').disabled=(findNextVisibleIndex(index-1,-1)<0);$('#next').disabled=(findNextVisibleIndex(index+1,1)<0);$('#progress').style.width=((index+1)/slides.length*100)+'%';document.querySelectorAll('[data-chapter]').forEach(b=>b.classList.toggle('active',+b.dataset.chapter===s.lesson));if(s.sim)initSim(s.sim);else normalizeSvgMathInRoot(activeRoot());setupScreen();fitContent();restoreInk();$('#viewport').scrollTop=0;try{history.replaceState(null,'','#slide-'+(index+1))}catch(e){location.hash='slide-'+(index+1)}}
+function render(){document.body.classList.remove('board-blank-mode');cancelAnimationFrame(raf);playing=false;const s=slides[index];const courseFormatted=formatCourseTitleHTML(window.COURSEWARE_TITLE||COURSE_RAW_TITLE);$('#content').innerHTML=`<section class="slide ${s.cover?'cover':''}">${flowbar(s)}${s.cover?'':`<div class="slide-head-bar"><h2>${s.title}</h2>${eyebrowBar(s)}</div>`}<div class="slide-body">${s.html}</div><div class="subfoot"><span>${courseFormatted} · ${getPhasePair(s)[0]}</span><span>${String(index+1).padStart(2,'0')} / ${slides.length}</span></div></section>`;$('#pageCount').textContent=`${index+1} / ${slides.length}`;$('#slideTitle').innerHTML=`${getPhasePair(s)[0]} · ${s.title}`;$('#prev').disabled=(findNextVisibleIndex(index-1,-1)<0);$('#next').disabled=(findNextVisibleIndex(index+1,1)<0);$('#progress').style.width=((index+1)/slides.length*100)+'%';document.querySelectorAll('[data-chapter]').forEach(b=>b.classList.toggle('active',+b.dataset.chapter===s.lesson));if(s.sim)initSim(s.sim);else normalizeSvgMathInRoot(activeRoot());setupScreen();fitContent();restoreInk();$('#viewport').scrollTop=0;try{history.replaceState(null,'','#slide-'+(index+1))}catch(e){location.hash='slide-'+(index+1)}}
 function fitContent(){const b=$('.slide-body');if(b)b.style.transform='none';}
 
 function go(n){transitionNavigate(n)}
@@ -1208,7 +1188,7 @@ function chapter(n){go(slides.findIndex(s=>s.lesson===n))}
 function size(){if(innerWidth<=700){const b=$('.slide-body');if(b)b.style.transform='none';return;}const w=innerWidth,h=$('#viewport').clientHeight;$('#stage').style.transform=`scale(${Math.min(w/1600,h/900)})`;fitContent()}
 $('#closeImage').onclick=()=>$('#imageDialog').close();$('#imageDialog').addEventListener('click',e=>{if(e.target===$('#imageDialog'))$('#imageDialog').close()});
 $('#prev').onclick=()=>stepSlide(-1);$('#next').onclick=()=>stepSlide(1);
-document.addEventListener('click',e=>{if(e.target.closest('[data-open-full-stem]')){openFullStemModal();return;}if(e.target.tagName==='IMG'&&e.target.closest('.slide')){const picture=document.querySelector('#largeImage');picture.src=e.target.src;picture.alt=e.target.alt;$('#imageDialog').showModal();return;}const b=e.target.closest('button');if(!b)return;if(b.dataset.wbMode!==undefined){const wrap=b.closest('.wb-stage-wrap');if(wrap){wrap.setAttribute('data-wb-bg',b.dataset.wbMode);wrap.querySelectorAll('[data-wb-mode]').forEach(x=>x.classList.toggle('active',x===b));if(slides[index]){slides[index]._wbBg=b.dataset.wbMode;slides[index].html=buildWhiteboardHtml(slides[index]._inkKey,b.dataset.wbMode);}}return;}if(b.dataset.wbDelete!==undefined){deleteWhiteboardByKey(b.dataset.wbDelete);return;}if(b.dataset.phase!==undefined){const phase=+b.dataset.phase;const found=slides.findIndex(v=>v.lesson===slides[index].lesson&&phaseOf(v)===phase&&!isSlideHidden(slides.indexOf(v)));if(found>=0)go(found);else{const fallback=slides.findIndex(v=>v.lesson===slides[index].lesson&&phaseOf(v)===phase);if(fallback>=0)go(fallback);}return;}if(b.dataset.chapter)chapter(+b.dataset.chapter);if(b.dataset.jump)go(+b.dataset.jump);if(b.hasAttribute('data-reveal')){const a=b.nextElementSibling,opening=a.hidden;document.querySelectorAll('.answer').forEach(el=>el.hidden=true);document.querySelectorAll('[data-reveal]').forEach(el=>el.setAttribute('aria-expanded','false'));a.hidden=!opening;b.setAttribute('aria-expanded',String(opening));fitContent()}if(b.dataset.option!==undefined){const q=b.closest('.quiz'),correct=+q.dataset.correct,pick=+b.dataset.option;q.querySelectorAll('button').forEach(el=>el.classList.remove('correct','wrong'));b.classList.add(pick===correct?'correct':'wrong');q.nextElementSibling.textContent=pick===correct?q.nextElementSibling.dataset.explain:(q.dataset.retry||'再想一想：回到题目条件，再检查一遍。');fitContent();}if(b.dataset.tree!==undefined){const ok=b.dataset.tree==='3';$('#treeFeedback').textContent=ok?'正确。D 中影子同向，高树的影子更长，比例与高度一致。':'请再比较：影子是否同向？高树是否对应更长的影子？';b.style.borderColor=ok?'#15927f':'#d99a76';fitContent();}});
+document.addEventListener('click',e=>{const clueEl=e.target.closest('.slide .clue');if(clueEl){e.stopPropagation();toggleClueEl(clueEl);return;}if(e.target.tagName==='IMG'&&e.target.closest('.slide')){const picture=document.querySelector('#largeImage');picture.src=e.target.src;picture.alt=e.target.alt;$('#imageDialog').showModal();return;}const b=e.target.closest('button');if(!b)return;if(b.dataset.wbMode!==undefined){const wrap=b.closest('.wb-stage-wrap');if(wrap){wrap.setAttribute('data-wb-bg',b.dataset.wbMode);wrap.querySelectorAll('[data-wb-mode]').forEach(x=>x.classList.toggle('active',x===b));if(slides[index]){slides[index]._wbBg=b.dataset.wbMode;slides[index].html=buildWhiteboardHtml(slides[index]._inkKey,b.dataset.wbMode);}}return;}if(b.dataset.wbDelete!==undefined){deleteWhiteboardByKey(b.dataset.wbDelete);return;}if(b.dataset.phase!==undefined){const phase=+b.dataset.phase;const found=slides.findIndex(v=>v.lesson===slides[index].lesson&&phaseOf(v)===phase&&!isSlideHidden(slides.indexOf(v)));if(found>=0)go(found);else{const fallback=slides.findIndex(v=>v.lesson===slides[index].lesson&&phaseOf(v)===phase);if(fallback>=0)go(fallback);}return;}if(b.dataset.chapter)chapter(+b.dataset.chapter);if(b.dataset.jump)go(+b.dataset.jump);if(b.hasAttribute('data-reveal')){const a=b.nextElementSibling,opening=a.hidden;document.querySelectorAll('.answer').forEach(el=>el.hidden=true);document.querySelectorAll('[data-reveal]').forEach(el=>el.setAttribute('aria-expanded','false'));a.hidden=!opening;b.setAttribute('aria-expanded',String(opening));fitContent()}if(b.dataset.option!==undefined){const q=b.closest('.quiz'),correct=+q.dataset.correct,pick=+b.dataset.option;q.querySelectorAll('button').forEach(el=>el.classList.remove('correct','wrong'));b.classList.add(pick===correct?'correct':'wrong');q.nextElementSibling.textContent=pick===correct?q.nextElementSibling.dataset.explain:(q.dataset.retry||'再想一想：回到题目条件，再检查一遍。');fitContent();}if(b.dataset.tree!==undefined){const ok=b.dataset.tree==='3';$('#treeFeedback').textContent=ok?'正确。D 中影子同向，高树的影子更长，比例与高度一致。':'请再比较：影子是否同向？高树是否对应更长的影子？';b.style.borderColor=ok?'#15927f':'#d99a76';fitContent();}});
 function buildWhiteboardHtml(key,bg){
   const m=bg||'grid';
   return `<div class="wb-stage-wrap" data-wb-bg="${m}"><div class="wb-toolbar"><button type="button" data-wb-mode="blank" class="${m==='blank'?'active':''}">空白</button><button type="button" data-wb-mode="grid" class="${m==='grid'?'active':''}">方格</button><button type="button" data-wb-mode="axes" class="${m==='axes'?'active':''}">十字轴</button><button type="button" class="wb-del-btn" data-wb-delete="${key}">删除本页</button></div></div>`;
@@ -1246,6 +1226,14 @@ function deleteWhiteboardByKey(key){
   toast('已删除临时白板页');
 }
 $('#addWhiteboard').onclick=insertWhiteboardAfterCurrent;
+(function setupFooterMore(){
+  const btn=$('#footerMoreBtn'),menu=$('#footerMoreMenu');
+  if(!btn||!menu)return;
+  const setOpen=open=>{menu.hidden=!open;btn.setAttribute('aria-expanded',String(open));};
+  btn.onclick=e=>{e.stopPropagation();setOpen(menu.hidden);};
+  menu.addEventListener('click',()=>setOpen(false));
+  document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==btn)setOpen(false);});
+})();
 function renderTocList(){
   const list=$('#tocList');
   list.innerHTML=slides.map((s,i)=>{
@@ -1274,7 +1262,7 @@ const baseCtx=inkBase.getContext('2d'),strokeCtx=inkStroke.getContext('2d');
 [ctx,baseCtx,strokeCtx].forEach(c=>{c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'});
 const inkSettings={color:'#d94040',size:5.5,tool:'pen',dashed:false,shapeType:'axes'};
 const inkPages=new Map();let activeStroke=null,activePointer=null,inkFrame=0,selectedAxesIdx=-1,activeAxesDrag=null,hoveredAxesHandleId=null;
-function slideInkKey(){const base=slides[index]?._inkKey||('orig-'+index);if(window._fullStemOpen)return base+'__fullstem';return (window._pptFullBoardState&&window._pptFullBoardState.open)?(base+'__fullboard'):base;}
+function slideInkKey(){const base=slides[index]?._inkKey||('orig-'+index);return (window._pptFullBoardState&&window._pptFullBoardState.open)?(base+'__fullboard'):base;}
 function inkPage(){const k=slideInkKey();if(!inkPages.has(k))inkPages.set(k,{strokes:[],undo:[],redo:[]});return inkPages.get(k)}
 /* 批注只在本次课堂内有效：笔迹写入本标签页的 sessionStorage（误按刷新不丢），
    关闭课件标签页后浏览器自动清除，下次打开是干净的课件，不会残留上一节课的批注。
@@ -1405,7 +1393,7 @@ $('#inkToolbar').addEventListener('click',e=>{const b=e.target.closest('button')
 canvas.onpointerdown=e=>{
  if(!penOn||drawing||e.button!==0||inkSettings.tool==='cursor'||e.isPrimary===false)return;
  const under=document.elementsFromPoint?document.elementsFromPoint(e.clientX,e.clientY):[];
- const passBtn=under.find(el=>el&&el!==canvas&&el.matches&&el.matches('.step-ctrl-bar button, .ppt-board-open-btn, .full-stem-btn, [data-open-full-stem], .sub-nav-btn, .flowbar button'));
+ const passBtn=under.find(el=>el&&el!==canvas&&el.matches&&el.matches('.step-ctrl-bar button, .ppt-board-open-btn, .sub-nav-btn, .flowbar button, .slide .clue'));
  if(passBtn){e.preventDefault();passBtn.click();return;}
  const fb=window._pptFullBoardState;
  if(fb&&fb.open){
@@ -1542,10 +1530,6 @@ function finishInk(e,cancelled=false){
 canvas.onpointerup=e=>finishInk(e);canvas.onpointercancel=e=>finishInk(e,true);
 canvas.onlostpointercapture=e=>{if(drawing)finishInk(e,true)};
 document.addEventListener('keydown',e=>{
-  if (e.key === 'Escape' && window._fullStemOpen) {
-    closeFullStemModal(false);
-    return;
-  }
   if (e.key === 'Escape' && document.body.classList.contains('canvas-zoom-mode')) {
     document.body.classList.remove('canvas-zoom-mode');
     if (window.updateCanvasZoomBtnUI) window.updateCanvasZoomBtnUI();

@@ -1180,6 +1180,827 @@
       global.syncSubMenuDock();
       requestAnimationFrame(() => global.syncSubMenuDock());
     }
+
+    initRadialMenuOverlay({ getPenOn, inkSettings, updateInkTools });
+  }
+
+  // ================= 2.5 Drawboard 风格常驻环形轮盘 UI（隐藏底栏按钮与长条悬浮坞） =================
+  function initRadialMenuOverlay(opts = {}) {
+    if (typeof document === 'undefined' || document.getElementById('gnRadialHub')) return;
+    const penBtn = document.getElementById('pen');
+    const penLayer = document.getElementById('penLayer');
+    const oldToolbar = document.getElementById('inkToolbar');
+    if (!penLayer || !oldToolbar) return;
+
+    const getPenOn = opts.getPenOn || (() => Boolean(penBtn && penBtn.classList.contains('pen-active')));
+    const inkSettings = opts.inkSettings || { color: '#d94040', size: 5.5, tool: 'pen', dashed: false, shapeType: 'axes' };
+    const updateInkTools = opts.updateInkTools || (() => {});
+
+    if (!document.getElementById('gn-radial-ink-style')) {
+      const styleEl = document.createElement('style');
+      styleEl.id = 'gn-radial-ink-style';
+      styleEl.textContent = `
+        body #inkToolbar,
+        body #inkBubble,
+        body footer #pen,
+        body footer #pen.gn-pen-btn {
+          display: none !important;
+        }
+        body:has(#penLayer.enabled) .edge-nav-paddle {
+          display: flex !important;
+          pointer-events: auto !important;
+          z-index: 62 !important;
+        }
+        #gnRadialHub {
+          position: fixed;
+          z-index: 65;
+          width: 58px;
+          height: 58px;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.96);
+          border: 3px solid var(--active-ink, #d94040);
+          box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18), 0 0 0 2px rgba(255, 255, 255, 0.85);
+          backdrop-filter: blur(16px) saturate(160%);
+          -webkit-backdrop-filter: blur(16px) saturate(160%);
+          color: #1e293b;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: grab;
+          user-select: none;
+          touch-action: none;
+          transition: opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+          padding: 0;
+        }
+        #gnRadialHub[hidden] { display: none !important; }
+        #gnRadialHub.is-idle {
+          border: 2px solid #cbd5e1;
+          color: #64748b;
+          opacity: 0.76;
+          box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+        }
+        #gnRadialHub.is-idle:hover {
+          opacity: 1;
+          border-color: #94a3b8;
+          color: #1e293b;
+        }
+        #gnRadialHub.is-idle .gn-hub-badge { display: none; }
+        #gnRadialHub:hover {
+          transform: scale(1.06);
+          box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22), 0 0 0 3px rgba(255, 255, 255, 0.95);
+        }
+        #gnRadialHub:active { cursor: grabbing; }
+        #gnRadialHub.gn-writing {
+          opacity: 0.2 !important;
+          pointer-events: none !important;
+        }
+        #gnRadialHub svg {
+          width: 24px;
+          height: 24px;
+          stroke: currentColor;
+          stroke-width: 2;
+          fill: none;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+          pointer-events: none;
+        }
+        #gnRadialHub .gn-hub-badge {
+          position: absolute;
+          bottom: -2px;
+          right: -2px;
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          background: var(--active-ink, #d94040);
+          border: 2px solid #ffffff;
+          box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+          pointer-events: none;
+        }
+        #gnRadialWrap {
+          position: fixed;
+          z-index: 66;
+          width: 276px;
+          user-select: none;
+          touch-action: none;
+        }
+        #gnRadialWrap[hidden] { display: none !important; }
+        #gnRadialWheel {
+          position: relative;
+          width: 276px;
+          height: 276px;
+          border-radius: 50%;
+          filter: drop-shadow(0 14px 34px rgba(15, 23, 42, 0.18));
+        }
+        #gnRadialWheel svg.gn-wheel-svg {
+          width: 276px;
+          height: 276px;
+          display: block;
+          overflow: visible;
+        }
+        .gn-r-sector { cursor: pointer; transition: opacity 0.12s ease; }
+        .gn-r-sector path.gn-sector-bg {
+          fill: rgba(255, 255, 255, 0.96);
+          stroke: #e2e8f0;
+          stroke-width: 1.5;
+          transition: fill 0.14s ease, stroke 0.14s ease;
+        }
+        .gn-r-sector:hover path.gn-sector-bg { fill: #f1f5f9; }
+        .gn-r-sector.active path.gn-sector-bg {
+          fill: #e0f2fe;
+          stroke: #0284c7;
+          stroke-width: 2;
+        }
+        .gn-r-sector.disabled { opacity: 0.36; cursor: default; }
+        .gn-r-sector .gn-sector-icon {
+          stroke: #334155;
+          stroke-width: 1.9;
+          fill: none;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+          pointer-events: none;
+        }
+        .gn-r-sector.active .gn-sector-icon { stroke: #0369a1; }
+        .gn-r-sector text.gn-sector-lbl {
+          font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+          font-size: 11.5px;
+          font-weight: 600;
+          fill: #334155;
+          pointer-events: none;
+        }
+        .gn-r-sector.active text.gn-sector-lbl { fill: #0369a1; font-weight: 700; }
+        .gn-r-sector[data-sector="exit"]:hover path.gn-sector-bg { fill: #fef2f2; stroke: #fca5a5; }
+        .gn-r-sector[data-sector="exit"]:hover .gn-sector-icon { stroke: #dc2626; }
+        .gn-r-sector[data-sector="exit"]:hover text.gn-sector-lbl { fill: #dc2626; }
+        #gnRadialCenterClose {
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%, -50%);
+          width: 64px;
+          height: 64px;
+          border-radius: 50%;
+          background: #ffffff;
+          border: 2px solid #cbd5e1;
+          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+          color: #475569;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          padding: 0;
+          transition: all 0.14s ease;
+        }
+        #gnRadialCenterClose:hover { background: #f1f5f9; color: #0f172a; border-color: #94a3b8; }
+        #gnRadialCenterClose svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; }
+        #gnRadialFooter {
+          position: absolute;
+          top: 286px;
+          left: 50%;
+          transform: translateX(-50%);
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 7px 12px;
+          border-radius: 999px;
+          background: rgba(255, 255, 255, 0.97);
+          border: 1.5px solid #cbd5e1;
+          box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          width: max-content;
+          white-space: nowrap;
+        }
+        .gn-rf-sep { width: 1px; height: 22px; background: #e2e8f0; flex-shrink: 0; }
+        .gn-rf-size {
+          width: 32px; height: 32px; min-height: 32px; padding: 0;
+          border-radius: 8px; border: 1px solid transparent; background: transparent;
+          display: inline-flex; align-items: center; justify-content: center;
+          color: #334155; cursor: pointer;
+        }
+        .gn-rf-size:hover { background: #f1f5f9; }
+        .gn-rf-size.active { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
+        .gn-rf-dot { display: inline-block; border-radius: 50%; background: currentColor; }
+        .gn-rf-color {
+          width: 24px; height: 24px; min-width: 24px; min-height: 24px; padding: 0;
+          border-radius: 50%; border: 2px solid #ffffff;
+          box-shadow: 0 0 0 1.5px #cbd5e1; cursor: pointer;
+          transition: transform 0.12s ease;
+        }
+        .gn-rf-color:hover { transform: scale(1.12); }
+        .gn-rf-color.active { transform: scale(1.14); box-shadow: 0 0 0 2.5px #0284c7; }
+        .gn-rf-txt-btn {
+          height: 32px; min-height: 32px; padding: 0 10px;
+          border-radius: 999px; border: 1px solid #e2e8f0; background: #f8fafc;
+          color: #334155; font-size: 13px; font-weight: 600; cursor: pointer;
+        }
+        .gn-rf-txt-btn:hover { background: #eef2f6; }
+        .gn-rf-txt-btn.danger { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+        .gn-rf-txt-btn.danger:hover { background: #fee2e2; }
+        .gn-rf-txt-btn:disabled { opacity: 0.38; cursor: default; }
+        #gnRadialSubTray {
+          position: absolute;
+          top: 24px;
+          width: 214px;
+          padding: 10px 12px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.97);
+          border: 1.5px solid #cbd5e1;
+          box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          color: #1e293b;
+        }
+        #gnRadialSubTray[hidden] { display: none !important; }
+        #gnRadialSubTray.tray-left { right: 290px; left: auto; }
+        #gnRadialSubTray.tray-right { left: 290px; right: auto; }
+        .gn-tray-title {
+          font-size: 12px; font-weight: 700; color: #64748b;
+          margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
+        }
+        .gn-tray-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .gn-tray-btn {
+          height: 44px; min-height: 44px; padding: 0;
+          border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc;
+          color: #334155; display: inline-flex; flex-direction: column;
+          align-items: center; justify-content: center; gap: 2px;
+          cursor: pointer; font-size: 11px; font-weight: 600;
+        }
+        .gn-tray-btn:hover { background: #eef2f6; color: #0f172a; }
+        .gn-tray-btn.active { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
+        .gn-tray-btn svg {
+          width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.9;
+          fill: none; stroke-linecap: round; stroke-linejoin: round;
+        }
+        .gn-tray-row {
+          display: flex; align-items: center; gap: 6px;
+          margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;
+        }
+        .gn-tray-pill {
+          flex: 1; height: 34px; min-height: 34px; padding: 0 8px;
+          border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc;
+          color: #334155; font-size: 12px; font-weight: 600; cursor: pointer;
+          display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        }
+        .gn-tray-pill.active { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
+        .gn-tray-pill.danger { background: #fef2f2; border-color: #fecaca; color: #dc2626; }
+      `;
+      document.head?.appendChild(styleEl);
+    }
+
+    const PEN_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>';
+    const SECTORS = [
+      { id: 'red',       label: '红笔', icon: '<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>', dotColor: '#d94040' },
+      { id: 'blue',      label: '蓝笔', icon: '<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>', dotColor: '#2563eb' },
+      { id: 'dash',      label: '虚线', icon: '<line x1="3" y1="12" x2="7" y2="12"/><line x1="10" y1="12" x2="14" y2="12"/><line x1="17" y1="12" x2="21" y2="12"/>', dotColor: '#7c3aed' },
+      { id: 'highlight', label: '荧光', icon: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>', dotColor: '#e29a19' },
+      { id: 'shape',     label: '几何', icon: '<path d="M10.5 3.5 3 16h15Z"/><circle cx="17" cy="15.5" r="4.5"/>' },
+      { id: 'eraser',    label: '橡皮', icon: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/>' },
+      { id: 'exit',      label: '退出', icon: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>' },
+      { id: 'undo',      label: '撤销', icon: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/>' }
+    ];
+    const MATH_SHAPES = [
+      { id: 'axes',       label: 'xOy',  svg: '<line x1="2" y1="12" x2="21" y2="12"/><polyline points="17 8.5 21 12 17 15.5"/><line x1="12" y1="22" x2="12" y2="3"/><polyline points="8.5 7 12 3 15.5 7"/>' },
+      { id: 'numberline', label: '数轴', svg: '<line x1="2" y1="13" x2="21" y2="13"/><polyline points="17 9 21 13 17 17"/><line x1="7" y1="9.5" x2="7" y2="16.5"/><line x1="12" y1="8" x2="12" y2="18"/>' },
+      { id: 'triangle',   label: '△',   svg: '<polygon points="12 4 3.5 19.5 20.5 19.5"/>' },
+      { id: 'rttriangle', label: 'Rt△', svg: '<polygon points="4.5 4.5 4.5 19.5 20 19.5"/><polyline points="4.5 15 9 15 9 19.5"/>' },
+      { id: 'circle',     label: '○',    svg: '<circle cx="12" cy="12" r="8"/>' },
+      { id: 'rect',       label: '□',    svg: '<rect x="4" y="5.5" width="16" height="13" rx="1.5"/>' },
+      { id: 'line',       label: '线段', svg: '<line x1="4" y1="19" x2="20" y2="5"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="5" r="1.5"/>' },
+      { id: 'arrow',      label: '箭头', svg: '<line x1="4" y1="19" x2="20" y2="5"/><polyline points="13 5 20 5 20 12"/>' }
+    ];
+    const R_COLORS = ['#d94040', '#2563eb', '#0f766e', '#1e293b', '#e29a19', '#7c3aed'];
+    const R_SIZES = [
+      { val: 2.5, dot: 5,  title: '细' },
+      { val: 5.5, dot: 8,  title: '中' },
+      { val: 11,  dot: 12, title: '粗' }
+    ];
+
+    function buildSectorPath(cx, cy, rIn, rOut, a0Deg, a1Deg) {
+      const rad = Math.PI / 180;
+      const a0 = a0Deg * rad, a1 = a1Deg * rad;
+      const x1 = cx + rOut * Math.cos(a0), y1 = cy + rOut * Math.sin(a0);
+      const x2 = cx + rOut * Math.cos(a1), y2 = cy + rOut * Math.sin(a1);
+      const x3 = cx + rIn * Math.cos(a1),  y3 = cy + rIn * Math.sin(a1);
+      const x4 = cx + rIn * Math.cos(a0),  y4 = cy + rIn * Math.sin(a0);
+      return [
+        'M', x1.toFixed(2), y1.toFixed(2),
+        'A', rOut, rOut, 0, 0, 1, x2.toFixed(2), y2.toFixed(2),
+        'L', x3.toFixed(2), y3.toFixed(2),
+        'A', rIn, rIn, 0, 0, 0, x4.toFixed(2), y4.toFixed(2),
+        'Z'
+      ].join(' ');
+    }
+
+    const hub = document.createElement('button');
+    hub.id = 'gnRadialHub';
+    hub.type = 'button';
+    hub.hidden = false;
+    hub.title = '点击开启批注并展开轮盘 · 按住拖动位置';
+    hub.setAttribute('aria-label', '批注环形轮盘');
+    hub.innerHTML = PEN_SVG + '<span class="gn-hub-badge"></span>';
+    document.body.appendChild(hub);
+
+    const wrap = document.createElement('div');
+    wrap.id = 'gnRadialWrap';
+    wrap.hidden = true;
+
+    const sectorMarkup = SECTORS.map((s, idx) => {
+      const startDeg = -112.5 + idx * 45;
+      const endDeg = startDeg + 45;
+      const midRad = ((startDeg + 22.5) * Math.PI) / 180;
+      const ix = 138 + 90 * Math.cos(midRad);
+      const iy = 138 + 90 * Math.sin(midRad);
+      const d = buildSectorPath(138, 138, 44, 134, startDeg, endDeg);
+      const dot = s.dotColor
+        ? '<circle cx="' + (ix + 10).toFixed(1) + '" cy="' + (iy - 14).toFixed(1) + '" r="3.6" fill="' + s.dotColor + '"/>'
+        : '';
+      return (
+        '<g class="gn-r-sector" data-sector="' + s.id + '">' +
+          '<path class="gn-sector-bg" d="' + d + '"/>' +
+          '<svg x="' + (ix - 11).toFixed(1) + '" y="' + (iy - 18).toFixed(1) + '" width="22" height="22" viewBox="0 0 24 24" class="gn-sector-icon">' + s.icon + '</svg>' +
+          dot +
+          '<text class="gn-sector-lbl" x="' + ix.toFixed(1) + '" y="' + (iy + 17).toFixed(1) + '" text-anchor="middle">' + s.label + '</text>' +
+        '</g>'
+      );
+    }).join('');
+
+    wrap.innerHTML =
+      '<div id="gnRadialWheel">' +
+        '<svg class="gn-wheel-svg" viewBox="0 0 276 276">' + sectorMarkup + '</svg>' +
+        '<button type="button" id="gnRadialCenterClose" title="收起轮盘" aria-label="收起轮盘">' +
+          '<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+        '</button>' +
+      '</div>' +
+      '<div id="gnRadialFooter">' +
+        R_SIZES.map(sz => '<button type="button" class="gn-rf-size" data-rf-size="' + sz.val + '" title="' + sz.title + '"><span class="gn-rf-dot" style="width:' + sz.dot + 'px;height:' + sz.dot + 'px;"></span></button>').join('') +
+        '<span class="gn-rf-sep"></span>' +
+        R_COLORS.map(hex => '<button type="button" class="gn-rf-color" data-rf-color="' + hex + '" style="background:' + hex + '" title="切换颜色"></button>').join('') +
+        '<span class="gn-rf-sep"></span>' +
+        '<button type="button" class="gn-rf-txt-btn danger" id="gnRfClear">清空</button>' +
+        '<button type="button" class="gn-rf-txt-btn" id="gnRfRedo">重做</button>' +
+        '<button type="button" class="gn-rf-txt-btn" id="gnRfClearAll">新课堂</button>' +
+      '</div>' +
+      '<div id="gnRadialSubTray" hidden></div>';
+    document.body.appendChild(wrap);
+
+    const subTray = document.getElementById('gnRadialSubTray');
+    let wheelOpen = false;
+    let activeTray = null;
+    const hubPos = { x: null, y: null };
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(Math.max(min, max), v));
+
+    function applyColorToEngine(hex, targetTool) {
+      if (targetTool) inkSettings.tool = targetTool;
+      else if (inkSettings.tool === 'eraser' || inkSettings.tool === 'cursor') inkSettings.tool = 'pen';
+      const customInp = document.getElementById('inkCustomColor');
+      if (customInp) {
+        customInp.value = hex;
+        customInp.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+        inkSettings.color = hex;
+        updateInkTools();
+      }
+      penLayer.classList.add('enabled');
+    }
+
+    function selectNativeTool(toolName) {
+      const btn = oldToolbar.querySelector('[data-ink-tool="' + toolName + '"]');
+      if (btn) btn.click();
+      else {
+        inkSettings.tool = toolName;
+        penLayer.classList.toggle('enabled', toolName !== 'cursor');
+        updateInkTools();
+      }
+    }
+
+    function positionHubDefault() {
+      if (hubPos.x === null || hubPos.y === null) {
+        hubPos.x = window.innerWidth - 88;
+        hubPos.y = Math.round(window.innerHeight * 0.62);
+      }
+      hubPos.x = clamp(hubPos.x, 8, window.innerWidth - 66);
+      hubPos.y = clamp(hubPos.y, 54, window.innerHeight - 118);
+      hub.style.left = hubPos.x + 'px';
+      hub.style.top = hubPos.y + 'px';
+    }
+
+    function positionWheelAroundHub() {
+      const cx = (hubPos.x ?? (window.innerWidth - 88)) + 29;
+      const cy = (hubPos.y ?? Math.round(window.innerHeight * 0.62)) + 29;
+      const wx = clamp(cx - 138, 16, window.innerWidth - 292);
+      const wy = clamp(cy - 138, 54, window.innerHeight - 392);
+      wrap.style.left = wx + 'px';
+      wrap.style.top = wy + 'px';
+      subTray.classList.toggle('tray-left', wx > 250);
+      subTray.classList.toggle('tray-right', wx <= 250);
+      const footer = document.getElementById('gnRadialFooter');
+      if (footer && !wrap.hidden) {
+        footer.style.left = '50%';
+        footer.style.transform = 'translateX(-50%)';
+        const fr = footer.getBoundingClientRect();
+        let shiftX = 0;
+        if (fr.right > window.innerWidth - 16) shiftX = (window.innerWidth - 16) - fr.right;
+        if (fr.left + shiftX < 16) shiftX = 16 - fr.left;
+        if (shiftX !== 0) {
+          footer.style.transform = 'translateX(calc(-50% + ' + Math.round(shiftX) + 'px))';
+        }
+      }
+    }
+
+    function renderSubTray() {
+      if (!activeTray) { subTray.hidden = true; return; }
+      subTray.hidden = false;
+      const curShape = inkSettings.shapeType || 'axes';
+      const isDash = Boolean(inkSettings.dashed);
+      const curSize = Number(inkSettings.size || 6);
+
+      if (activeTray === 'shape') {
+        subTray.innerHTML =
+          '<div class="gn-tray-title"><span>数学几何作图</span><span>拖拽生成</span></div>' +
+          '<div class="gn-tray-grid">' +
+            MATH_SHAPES.map(sh =>
+              '<button type="button" class="gn-tray-btn' + (sh.id === curShape ? ' active' : '') + '" data-gn-shape="' + sh.id + '">' +
+                '<svg viewBox="0 0 24 24">' + sh.svg + '</svg>' +
+                '<span>' + sh.label + '</span>' +
+              '</button>'
+            ).join('') +
+          '</div>' +
+          '<div class="gn-tray-row">' +
+            '<button type="button" class="gn-tray-pill' + (!isDash ? ' active' : '') + '" data-gn-sh-dash="0">实线图形</button>' +
+            '<button type="button" class="gn-tray-pill' + (isDash ? ' active' : '') + '" data-gn-sh-dash="1">虚线图形</button>' +
+          '</div>';
+      } else if (activeTray === 'eraser') {
+        const erSizes = [
+          { label: '小', val: 3, dot: 6 },
+          { label: '中', val: 6, dot: 10 },
+          { label: '大', val: 10, dot: 14 },
+          { label: '特大', val: 16, dot: 18 }
+        ];
+        let bestIdx = 1, bestDiff = 999;
+        erSizes.forEach((p, idx) => {
+          const d = Math.abs(p.val - curSize);
+          if (d < bestDiff) { bestDiff = d; bestIdx = idx; }
+        });
+        subTray.innerHTML =
+          '<div class="gn-tray-title"><span>橡皮擦范围</span></div>' +
+          '<div class="gn-tray-grid">' +
+            erSizes.map((p, idx) =>
+              '<button type="button" class="gn-tray-btn' + (idx === bestIdx ? ' active' : '') + '" data-gn-er="' + p.val + '">' +
+                '<span style="display:inline-block;width:' + p.dot + 'px;height:' + p.dot + 'px;border-radius:50%;background:currentColor;"></span>' +
+                '<span>' + p.label + '</span>' +
+              '</button>'
+            ).join('') +
+          '</div>' +
+          '<div class="gn-tray-row">' +
+            '<button type="button" class="gn-tray-pill danger" data-gn-er-clear="1">清空本页批注</button>' +
+          '</div>';
+      }
+    }
+
+    function syncRadialState() {
+      const tool = inkSettings.tool || 'pen';
+      const color = String(inkSettings.color || '#d94040').toLowerCase();
+      const size = Number(inkSettings.size || 5.5);
+      const dashed = Boolean(inkSettings.dashed);
+
+      hub.style.setProperty('--active-ink', tool === 'eraser' ? '#64748b' : color);
+      let hubIcon = SECTORS[0].icon;
+      if (tool === 'highlight') hubIcon = SECTORS[3].icon;
+      else if (tool === 'shape') hubIcon = SECTORS[4].icon;
+      else if (tool === 'eraser') hubIcon = SECTORS[5].icon;
+      else if (dashed) hubIcon = SECTORS[2].icon;
+      hub.innerHTML = '<svg viewBox="0 0 24 24">' + hubIcon + '</svg><span class="gn-hub-badge"></span>';
+
+      const undoDis = Boolean(document.getElementById('inkUndo')?.disabled);
+      const redoDis = Boolean(document.getElementById('inkRedo')?.disabled);
+
+      wrap.querySelectorAll('.gn-r-sector').forEach(g => {
+        const id = g.dataset.sector;
+        let act = false;
+        if (id === 'red') act = (tool === 'pen' && !dashed && color === '#d94040');
+        else if (id === 'blue') act = (tool === 'pen' && !dashed && color === '#2563eb');
+        else if (id === 'dash') act = (tool === 'pen' && dashed);
+        else if (id === 'highlight') act = (tool === 'highlight');
+        else if (id === 'shape') act = (tool === 'shape');
+        else if (id === 'eraser') act = (tool === 'eraser');
+        g.classList.toggle('active', act);
+        if (id === 'undo') g.classList.toggle('disabled', undoDis);
+      });
+      const redoFooterBtn = document.getElementById('gnRfRedo');
+      if (redoFooterBtn) redoFooterBtn.disabled = redoDis;
+
+      wrap.querySelectorAll('.gn-rf-size').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.rfSize) === size);
+      });
+      wrap.querySelectorAll('.gn-rf-color').forEach(b => {
+        b.classList.toggle('active', b.dataset.rfColor.toLowerCase() === color);
+      });
+
+      renderSubTray();
+    }
+
+    function openWheel() {
+      wheelOpen = true;
+      hub.hidden = true;
+      wrap.hidden = false;
+      positionWheelAroundHub();
+      syncRadialState();
+    }
+
+    function closeWheel() {
+      wheelOpen = false;
+      activeTray = null;
+      wrap.hidden = true;
+      subTray.hidden = true;
+      const isPenActive = Boolean(getPenOn());
+      hub.classList.toggle('is-idle', !isPenActive);
+      hub.title = isPenActive
+        ? '单击展开轮盘 · 双击退出批注 · 按住拖动位置'
+        : '点击开启批注并展开轮盘 · 按住拖动位置';
+      positionHubDefault();
+      hub.hidden = false;
+      if (isPenActive) syncRadialState();
+      else hub.innerHTML = PEN_SVG + '<span class="gn-hub-badge"></span>';
+    }
+
+    function syncPenModeVisibility() {
+      const isPenActive = Boolean(getPenOn());
+      hub.classList.toggle('is-idle', !isPenActive);
+      hub.title = isPenActive
+        ? '单击展开轮盘 · 双击退出批注 · 按住拖动位置'
+        : '点击开启批注并展开轮盘 · 按住拖动位置';
+      if (!isPenActive) {
+        wheelOpen = false;
+        activeTray = null;
+        wrap.hidden = true;
+        subTray.hidden = true;
+        positionHubDefault();
+        hub.hidden = false;
+        hub.innerHTML = PEN_SVG + '<span class="gn-hub-badge"></span>';
+        return;
+      }
+      if (!wheelOpen) {
+        positionHubDefault();
+        hub.hidden = false;
+        wrap.hidden = true;
+        syncRadialState();
+      }
+    }
+
+    new MutationObserver(() => {
+      requestAnimationFrame(syncPenModeVisibility);
+    }).observe(oldToolbar, { attributes: true, attributeFilter: ['hidden'] });
+    window.addEventListener('resize', () => {
+      if (!hub.hidden) positionHubDefault();
+      if (!wrap.hidden) positionWheelAroundHub();
+    });
+
+    let dragSt = null, dragged = false, tapTimer = null;
+    hub.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      const r = hub.getBoundingClientRect();
+      dragSt = { pid: ev.pointerId, sx: ev.clientX, sy: ev.clientY, lx: r.left, ty: r.top };
+      dragged = false;
+      hub.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    });
+    hub.addEventListener('pointermove', (ev) => {
+      if (!dragSt || ev.pointerId !== dragSt.pid) return;
+      const dx = ev.clientX - dragSt.sx;
+      const dy = ev.clientY - dragSt.sy;
+      if (Math.hypot(dx, dy) > 6) {
+        dragged = true;
+        if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+      }
+      if (dragged) {
+        hubPos.x = dragSt.lx + dx;
+        hubPos.y = dragSt.ty + dy;
+        positionHubDefault();
+      }
+    });
+    hub.addEventListener('pointerup', (ev) => {
+      if (!dragSt || ev.pointerId !== dragSt.pid) return;
+      const wasTap = !dragged;
+      dragSt = null;
+      if (hub.hasPointerCapture(ev.pointerId)) hub.releasePointerCapture(ev.pointerId);
+      if (wasTap) {
+        const isPenActive = Boolean(getPenOn());
+        if (!isPenActive) {
+          if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+          penBtn?.click();
+          openWheel();
+        } else if (tapTimer) {
+          clearTimeout(tapTimer);
+          tapTimer = null;
+          document.getElementById('inkExit')?.click();
+        } else {
+          tapTimer = setTimeout(() => {
+            tapTimer = null;
+            openWheel();
+          }, 220);
+        }
+      }
+    });
+    hub.addEventListener('pointercancel', () => { dragSt = null; dragged = false; });
+
+    document.getElementById('gnRadialCenterClose').addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      closeWheel();
+    });
+
+    wrap.addEventListener('click', (ev) => {
+      const sector = ev.target.closest('.gn-r-sector');
+      if (sector) {
+        const id = sector.dataset.sector;
+        if (id === 'red') {
+          selectNativeTool('pen');
+          inkSettings.dashed = false;
+          applyColorToEngine('#d94040', 'pen');
+          closeWheel();
+        } else if (id === 'blue') {
+          selectNativeTool('pen');
+          inkSettings.dashed = false;
+          applyColorToEngine('#2563eb', 'pen');
+          closeWheel();
+        } else if (id === 'dash') {
+          selectNativeTool('pen');
+          inkSettings.dashed = true;
+          if (global.inkToolProfiles?.pen) global.inkToolProfiles.pen.dashed = true;
+          applyColorToEngine('#7c3aed', 'pen');
+          closeWheel();
+        } else if (id === 'highlight') {
+          selectNativeTool('highlight');
+          inkSettings.dashed = false;
+          applyColorToEngine('#e29a19', 'highlight');
+          closeWheel();
+        } else if (id === 'shape') {
+          selectNativeTool('shape');
+          activeTray = activeTray === 'shape' ? null : 'shape';
+          syncRadialState();
+        } else if (id === 'eraser') {
+          selectNativeTool('eraser');
+          activeTray = activeTray === 'eraser' ? null : 'eraser';
+          syncRadialState();
+        } else if (id === 'undo') {
+          document.getElementById('inkUndo')?.click();
+          setTimeout(syncRadialState, 30);
+        } else if (id === 'exit') {
+          closeWheel();
+          document.getElementById('inkExit')?.click();
+        }
+        return;
+      }
+
+      const sizeBtn = ev.target.closest('[data-rf-size]');
+      if (sizeBtn) {
+        const v = Number(sizeBtn.dataset.rfSize);
+        const nativeSizeBtn = oldToolbar.querySelector('[data-ink-size="' + v + '"]');
+        if (nativeSizeBtn) nativeSizeBtn.click();
+        else { inkSettings.size = v; updateInkTools(); }
+        syncRadialState();
+        return;
+      }
+
+      const colorBtn = ev.target.closest('[data-rf-color]');
+      if (colorBtn) {
+        applyColorToEngine(colorBtn.dataset.rfColor);
+        syncRadialState();
+        return;
+      }
+
+      const shBtn = ev.target.closest('[data-gn-shape]');
+      if (shBtn) {
+        oldToolbar.querySelector('[data-ink-shape="' + shBtn.dataset.gnShape + '"]')?.click();
+        closeWheel();
+        return;
+      }
+
+      const shDashBtn = ev.target.closest('[data-gn-sh-dash]');
+      if (shDashBtn) {
+        const wantDash = shDashBtn.dataset.gnShDash === '1';
+        if (Boolean(inkSettings.dashed) !== wantDash) {
+          oldToolbar.querySelector('[data-ink-dash]')?.click();
+        }
+        syncRadialState();
+        return;
+      }
+
+      const erBtn = ev.target.closest('[data-gn-er]');
+      if (erBtn) {
+        oldToolbar.querySelector('[data-er-val="' + erBtn.dataset.gnEr + '"]')?.click();
+        closeWheel();
+        return;
+      }
+
+      if (ev.target.closest('[data-gn-er-clear]')) {
+        document.getElementById('inkClear')?.click();
+        closeWheel();
+      }
+    });
+
+    document.getElementById('gnRfClear').addEventListener('click', () => {
+      document.getElementById('inkClear')?.click();
+      closeWheel();
+    });
+    document.getElementById('gnRfRedo').addEventListener('click', () => {
+      document.getElementById('inkRedo')?.click();
+      setTimeout(syncRadialState, 30);
+    });
+    document.getElementById('gnRfClearAll').addEventListener('click', () => {
+      closeWheel();
+      document.getElementById('inkClearAll')?.click();
+    });
+
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && getPenOn() && !(window._pptFullBoardState && window._pptFullBoardState.open)) {
+        ev.preventDefault();
+        closeWheel();
+        document.getElementById('inkExit')?.click();
+      }
+    }, true);
+
+    window.addEventListener('pointerup', () => hub.classList.remove('gn-writing'), true);
+    window.addEventListener('pointercancel', () => hub.classList.remove('gn-writing'), true);
+
+    const INTERACTIVE_SEL = '.traj-bar, .step-dock, .flowbar, footer, .slide-subnav, .fs-board-btn, .edge-nav-paddle, .clue, button, input, select, a, label, [role="button"], [data-reveal], .eyebrow';
+    let passLocked = false;
+    let hoverPassActive = false;
+
+    function probeInteractive(clientX, clientY) {
+      const prevPE = penLayer.style.pointerEvents;
+      penLayer.style.pointerEvents = 'none';
+      const el = document.elementFromPoint(clientX, clientY);
+      penLayer.style.pointerEvents = prevPE;
+      if (!el || el.closest('#gnRadialHub, #gnRadialWrap')) return null;
+      return el.closest(INTERACTIVE_SEL);
+    }
+
+    document.addEventListener('pointermove', (ev) => {
+      if (!penLayer.classList.contains('enabled') || passLocked || hub.classList.contains('gn-writing')) return;
+      const hit = probeInteractive(ev.clientX, ev.clientY);
+      if (hit) {
+        hoverPassActive = true;
+        penLayer.style.pointerEvents = 'none';
+      } else if (hoverPassActive) {
+        hoverPassActive = false;
+        penLayer.style.pointerEvents = '';
+      }
+    }, true);
+
+    document.addEventListener('pointerdown', (ev) => {
+      if (!penLayer.classList.contains('enabled')) return;
+      if (ev.target && ev.target !== penLayer && ev.target.closest && ev.target.closest(INTERACTIVE_SEL)) {
+        if (!ev.target.closest('#gnRadialHub, #gnRadialWrap')) {
+          passLocked = true;
+          penLayer.style.pointerEvents = 'none';
+        }
+      }
+    }, true);
+
+    window.addEventListener('pointerup', () => {
+      if (passLocked) {
+        passLocked = false;
+        if (!hoverPassActive) penLayer.style.pointerEvents = '';
+      }
+    }, true);
+
+    penLayer.addEventListener('pointerdown', (ev) => {
+      if (!penLayer.classList.contains('enabled')) return;
+      if (wheelOpen) closeWheel();
+      const hit = probeInteractive(ev.clientX, ev.clientY);
+      if (hit) {
+        ev.stopImmediatePropagation();
+        ev.preventDefault();
+        if (hit.tagName === 'INPUT' && hit.type === 'range') {
+          const updateRange = (cx) => {
+            const r = hit.getBoundingClientRect();
+            const min = parseFloat(hit.min || '0');
+            const max = parseFloat(hit.max || '100');
+            const step = parseFloat(hit.step || '1');
+            const ratio = Math.max(0, Math.min(1, (cx - r.left) / Math.max(1, r.width)));
+            const val = Math.round((min + ratio * (max - min)) / step) * step;
+            hit.value = String(val);
+            hit.dispatchEvent(new Event('input', { bubbles: true }));
+          };
+          updateRange(ev.clientX);
+          const onMove = (me) => updateRange(me.clientX);
+          const onUp = () => {
+            hit.dispatchEvent(new Event('change', { bubbles: true }));
+            window.removeEventListener('pointermove', onMove, true);
+            window.removeEventListener('pointerup', onUp, true);
+          };
+          window.addEventListener('pointermove', onMove, true);
+          window.addEventListener('pointerup', onUp, true);
+        } else {
+          hit.click();
+        }
+        return;
+      }
+      hub.classList.add('gn-writing');
+    }, true);
+
+    syncPenModeVisibility();
   }
 
   // ================= 3. 自包含 CSS 注入器（供独立预览页或外部容器一键加载） =================

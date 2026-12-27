@@ -620,8 +620,15 @@ for (var idx = 0; idx < slides.length; idx++) {
         if (swf && dt < 0) dt += Math.PI * 2; if (!swf && dt > 0) dt -= Math.PI * 2;
         geoShapes.push({ kind: "圆弧", hit: (function(x, y, r0, a, sw) { return function(r) { return arcHitsBox(x, y, r0, a, sw, r); }; })(acx, acy, Math.sqrt(rad2), t0a, dt) });
       }
+      var vbM = svgStr.match(/viewBox=["']\\s*([\\d.\\-]+)[\\s,]+([\\d.\\-]+)[\\s,]+([\\d.]+)[\\s,]+([\\d.]+)\\s*["']/);
+      var vbX = vbM ? +vbM[1] : 0, vbY = vbM ? +vbM[2] : 0, vbW = vbM ? +vbM[3] : 9999, vbH = vbM ? +vbM[4] : 9999;
       for (var gti = 0; gti < geoTexts.length; gti++) {
         var gtItem = geoTexts[gti];
+        if (vbM && !isNaN(gtItem.ax) && !isNaN(gtItem.ay)) {
+          if (gtItem.ax < vbX - 2 || gtItem.ax > vbX + vbW + 2 || gtItem.ay < vbY - 2 || gtItem.ay > vbY + vbH + 2) {
+            __fail("Slide " + idx + " (" + sl.navTag + " step=" + s + ") POINT OUT OF VIEWPORT: 标注 '" + gtItem.raw + "' 锚点超出画布视口，请扩大 xMin/xMax/yMin/yMax！");
+          }
+        }
         if (!isNaN(gtItem.ax) && !isNaN(gtItem.ay) && gtItem.raw.length <= 3) {
           var gcx = (gtItem.x1 + gtItem.x2) / 2, gcy = (gtItem.y1 + gtItem.y2) / 2;
           var driftPx = Math.hypot(gcx - gtItem.ax, gcy - gtItem.ay);

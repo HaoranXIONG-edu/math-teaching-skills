@@ -2991,6 +2991,9 @@ window.UI = {
   }
 
   function setupCoursewareToolbar(opts = {}) {
+    if (global.InkAnnotationLayer && typeof global.InkAnnotationLayer.setupCoursewareToolbar === 'function' && global.InkAnnotationLayer.setupCoursewareToolbar !== setupCoursewareToolbar) {
+      return global.InkAnnotationLayer.setupCoursewareToolbar(opts);
+    }
     const getPenOn = opts.getPenOn || (() => false);
     const inkSettings = opts.inkSettings || { color: '#d94040', size: 5.5, tool: 'pen', dashed: false, shapeType: 'axes' };
     const updateInkTools = opts.updateInkTools || (() => {});

@@ -32,7 +32,10 @@ description: Use this skill whenever the user asks to generate an interactive HT
      --spec "路径/spec.json"
    ```
    若学案存在 `spec.json` 或 `.build/assets/<课时>/`，编译时**必须**传入 `--spec "路径/spec.json"` 或 `--assets-dir ".build/assets/<课时>/"`，启用情境彩图落位编译门禁。
-   编译通过后，必须用无头浏览器（`1600×900`；若无 Python Playwright 可直接用本地 Chrome CDP + Node）遍历全页展开态并截图抽检，确认零控制台报错、零旧版 `.step` 卡片、零标题截断与溢出、零元素遮挡、题干为 `30px` 大屏字号且同步标注清晰无压线。
+   编译通过后，必须运行课堂实测验收脚本（特大字号溢出 + 零遮挡 + 全步态审计），确认 0 ERROR、0 WARN：
+   ```bash
+   node <本技能目录>/scripts/classroom_audit.mjs "课题_动态讲解课件.html"
+   ```
 
 ---
 
@@ -50,7 +53,7 @@ description: Use this skill whenever the user asks to generate an interactive HT
    - **大图直观呈现**：右侧几何/函数图放大至 `460–510px` 宽，顶点字母 `18px`，无多余外框。
 3. **专用高阶版式（`G–J`）**：
    - `layout-g`：多解法对比 / 正误辨析（2/3 列卡片 + 点评 + 末步 `summary`）；
-   - `layout-h`：教研级交互对比表格（`headers` + `cells` + `summary`）；表格单元格**默认水平与垂直居中**、大屏大字号（表头 `24–28px`、正文 `24–30px`、分式 `0.96em`、行高 `78–112px`）；仅当表格以长段文字说明为主时显式传 `align: 'left'`；首列由外壳自动包 `.layout-h-key-pill` 胶囊，**严禁在首列内容里再嵌套 `<span class="pill-tag">` 造成双层套框**；表头严禁出现未转义反斜杠 `\\` 等杂字符，必须与定稿学案表头 1:1 一致；学生填表类问题加 `revealBy: 'cell'`，除首列外每格单独一步揭晓（步数自动为“行数 ×（列数 − 1）”）；
+   - `layout-h`：教研级交互对比表格（`headers` + `cells` + `summary`）；表格单元格**默认水平与垂直居中**、大屏大字号（表头 `24–28px`、正文 `24–30px`、分式 `0.96em`、行高 `78–112px`）；仅当表格以长段文字说明为主时显式传 `align: 'left'`；首列由外壳自动包 `.layout-h-key-pill` 胶囊，**严禁在首列内容里再嵌套 `<span class="pill-tag">` 造成双层套框**；表头严禁出现未转义反斜杠 `\\` 等杂字符，必须与定稿学案表头 1:1 一致；学生填表类问题加 `revealBy: 'cell'`，除首列外每格单独一步揭晓，且**支持上课时点击任意空格单独翻开该格**（也保留“下一步/全部展开”）；
    - `layout-i`：全屏交互式思维导图 / 课堂小结（`window.renderMindMapScene`）；
    - `layout-j`：多图网格条件辨析（支持 `cols: 2 / 3 / 4 / 5`，如学案有 5 个并排图则用 `cols: 5` 单行呈现）。
 
@@ -58,7 +61,7 @@ description: Use this skill whenever the user asks to generate an interactive HT
 
 ## 三、零剧透、多问拆页与 SVG 几何绘制规范
 
-1. **一题一页 & 多问拆页**：每个追问独立成页，后问顶部加 `【前问已知】` 横幅；含 $\ge 3$ 小问、数据表+多问或长背景多问时拆页精讲，单页保持 2～4 步。
+1. **一题一页 & 多问拆页防漏图**：每个追问独立成页，直接在页面顶部展示该问所需的完整原题（不改写为“【前问已知】”蓝条，也不使用遮挡页面的弹窗浮层；超长题干单独设一页“审题与条件提取页”配合 `.clue` 直接点击划重点）；含 $\ge 3$ 小问、数据表+多问或不同小问对应不同配图（如坐标系图与“如图2”几何图）时必须拆页精讲，单页保持 2～4 步。
 2. **零剧透（`step = 0`）**：
    - 题干填空/括号必须用 `<span class="screen-blank" data-step="k" data-ans="..."></span>`（选择题加 `choice-blank`）原位同步回填；
    - `step = 0` 时仅画原题图形（无配图题仅画空白坐标系），辅助线、数字角与色块在 `step >= 1` 后浮现；
@@ -67,7 +70,7 @@ description: Use this skill whenever the user asks to generate an interactive HT
 3. **SVG 与公式硬规范（编译脚本自动门禁拦截）**：
    - 必须使用 `window.createCoordCanvas({ ..., equalAspect: true })` 传入真实数学坐标绘图，严禁口算像素或省略 `equalAspect: true` 导致圆/弧椭圆变形；
    - 严禁在 SVG 内嵌套子 `<svg>`；
-   - 长题干或含数据表的题目亦可选传入 `fullStem`（支持 `.clue` 条件点击荧光高亮与胶囊翻译），不传则无感不影响常规新授课版式。
+   - 页面内审题可直接对题干关键条件包 `<span class="clue" data-note="数学翻译">原题文本</span>`，点击即可荧光高亮并显示胶囊翻译（不使用遮挡页面的“完整原题”弹窗浮层）。
    - 严禁在 HTML 裸写 `√`（必须用 `<span class="sqrt"><span class="num">...</span></span>`；根号内含上标时**必须**包裹 `<span style="display:inline;">`）或前置 `⌒`（必须用 `window.arcHtml('CD')`）；
    - `data-ans` 内含 HTML 时必须用单引号 `data-ans='...'`；平方统一写 `<sup>2</sup>`（禁止裸 Unicode `²`）；顶点撇号用半角 `A'`（勿用 `A′`）；数学减号用 `−`（`U+2212`）；
    - 严禁在 SVG `<text>` 中裸写未转义 `<`（应写 `&lt;` 或经 `svgAutoFormatText`）及单行斜杠分式（图中 `k/2`、`y=2/9x²+1` 这类斜杠分数编译报错；含字母的分数和解析式用 `cv.drawFrac(pt, { pre, num, den, post })`，复杂分式卡片用 `window.svgFoLabel` + `.fraction`）；标角度数时同时用 `cv.drawAngleArc(顶点, p1, p2, r)` 画角弧；`defineSlide` 的 `stem`、`fullStem`、`prompt`、`steps` 以及 `renderBody` 返回内容与 `pptExampleLayout` 动态行里的拉丁字母均由壳子 `cwItalicizeLetters` 自动转斜体（`sinA`、`cosB`、`tanC` 等零空格函数+字母组合自动拆分为正体函数名+斜体字母；单位、判定缩写与选项字母含 `选A`、`pptChoices` 选项徽标保持正体；整页代号用 `uprightLetters: true`，单处正体用 `<span class="upright">`）；
@@ -75,7 +78,7 @@ description: Use this skill whenever the user asks to generate an interactive HT
    - `<foreignObject>` 与 `<text>` 零碰撞重叠；相似（`∽`）后严禁括号标注 `（AA）` / `（SAS）`。
    - **编译门禁新增（报错即拦截）**：①点名、短标注压在线段、多边形边、圆、圆弧上（标注要用 `dx/dy` 移到线条外侧；落在边上的点如垂足，标注放到边的内侧）；②图例中的 `line/dash` 颜色在当步图中找不到同色线条；③同一行同时出现 `∵` 与 `∴`；④坐标写成全角 `（x，y）`（必须半角 `(x, y)`，题干也一样）；⑤绘图接口传入它不认识的参数（会被静默忽略，如过去给 `drawSegment` 传 `arrow`）。
    - 坐标轴等带箭头线段用 `cv.drawSegment(p1, p2, { arrow: true | 'start' | 'both' })`；整套坐标系优先用 `cv.drawAxes(...)`；`cv.drawText` 支持 `italic: true/false`。
-   - **全屏画板与唯一通用批注**：`layers/` 已原生内置真矢量全屏画板（`pptFullBoard`，支持 `50%~320%` 真实 `<svg>` 宽度缩放与独立分步标注）及唯一通用 `✏️ 批注` 引擎（与 `_math_shared/html/` 同步）。
+   - **全屏画板与常驻环形批注**：`layers/` 已原生内置真矢量全屏画板（`pptFullBoard`，支持 `50%~320%` 真实 `<svg>` 宽度缩放与独立分步标注）及 Drawboard 风格右侧常驻环形轮盘批注（`58×58 px` 浅色小圆钮，单击激活并展开轮盘，双击/扇区/`Esc` 快捷退出，支持智能触控穿透与批注期直接翻页）。
    - **正文与图形闭合规范**：正文严禁中西文/数字/符号间加空格；凡正文引用 `图n`，须在图下或同页闭合标注；不剧透的已知边长与特殊角须在图中标注；反证法/反例图须保持明显视觉落差（如倾斜角 $\ge 35^\circ$）。
 4. **步进同步图形标注规范（对标波利亚解题图示）**：
    - **数字角图文联动**：涉及导角、等角代换或全等/相似对应角，须在右侧 SVG 对应步骤用 `window.svgNumberedAngle(cv.pt(V), cv.pt(P1), cv.pt(P2), '1', ...)` 同步标出数字角（同顶点多角采用阶梯半径防重叠），左侧板书同步使用 `∠1, ∠2` 联动表述；
@@ -86,12 +89,12 @@ description: Use this skill whenever the user asks to generate an interactive HT
 
 ## 四、课堂讲评设计硬规范（生成 chunk 前先列表给用户确认）
 
-1. **“动态”要有下限**：新知探究环节至少 1 页参数驱动演示（`slider` 或拖动），且对应学案中的一个问题。动手前先列《本课核心变量 → 交互方式》表，例如“正 n 边形：n（3～12 滑块）→ 中心角、边心距、周长÷直径”。滑块页用 `renderBody` 让板书数值随参数实时变化。
+1. **“动态”要有下限**：新知探究环节至少 1 页参数驱动演示（`slider` 或拖动），且对应学案中的一个问题。动手前先列《本课核心变量 → 交互方式》表，例如“正 n 边形：n（3～12 滑块）→ 中心角、边心距、周长÷直径”。滑块页用 `renderBody` 让板书数值随参数实时变化；若滑块默认值随步骤切换，须传 `onStepChange(step, state)` 同步更新，播放轨迹动画时调用 `window.cwRuntime.refreshSceneOnly()` 防掉帧。
 2. **先问后答**：每道题 `step = 0` 用 `prompt: '...'` 给出面向学生的“想一想”提问（显示在板书区，第 1 步后自动消失）；操作提示只放在讲解进度条，不占板书区。
 3. **选择题可点选**：题干选项用 `window.pptChoices({ options, answer, cols, explain, retry })`（学生举手作答后老师点选项看对错），不要用静态的 `renderChoices`；答案仍由 `choice-blank` 在最后一步回填。
 4. **模型贯穿**：同一模型（如“半径 R、边心距 r、半边长”组成的直角三角形）在后续每道题中用同一配色，并在图例写模型名。
 5. **多模式页**：`modeButtons` 切换时外壳会按模式各自记住步数（新模式从第 0 步讲起，切回恢复原步数）；只写 `renderBody` 的页，全屏画板自动取其中第一张 SVG 分步标注。
-6. **批注只在本次课堂有效**：刷新页面不丢，关闭课件后自动删除（不写 localStorage），批注工具栏 `新课堂` 按钮可确认后清空全部批注。橡皮擦显示跟随指针的实际擦除范围圈（切换大小时在画面中央预览）；橡皮弹窗内“滑动清屏”拖到底清空本页批注（可撤销）。
+6. **批注只在本次课堂有效**：刷新页面不丢，关闭课件后自动删除（不写 localStorage），批注轮盘下方 `新课堂` 按钮可确认后清空全部批注。橡皮擦支持 4 档范围选择与当前页清空。
 
 ---
 
