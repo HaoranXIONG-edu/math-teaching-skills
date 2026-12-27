@@ -141,9 +141,9 @@ cd math-teaching-skills
 
 | 位置 | 链接的内容 |
 |---|---|
-| `~/.gemini/config/skills/`（`gemini`） | `_math_shared`、`math-worksheet-pipeline`、`math-interactive-courseware`、`math-problem-explainer` |
+| `~/.gemini/config/skills/`（`gemini`） | `_math_shared`、`math-worksheet-pipeline`、`math-vector-figure`、`math-interactive-courseware`、`math-problem-explainer` |
 | `~/.gemini/config/plugins/polya-math-diagram/`（`gemini`） | `rules/AGENTS.md`、`skills/math-exam-to-word`、`skills/polya-math-diagram` |
-| `~/.workbuddy/skills/`（`workbuddy`） | `math-worksheet-pipeline`、`math-exam-to-word`、`polya-math-diagram`、`math-interactive-courseware`、`math-problem-explainer` |
+| `~/.workbuddy/skills/`（`workbuddy`） | `math-worksheet-pipeline`、`math-vector-figure`、`math-exam-to-word`、`polya-math-diagram`、`math-interactive-courseware`、`math-problem-explainer` |
 
 - 同名普通文件或目录会移到对应目录下的 `.backup_math_skills_<日期时间>/`，同名软链接会直接替换。
 - 卸载时删除表中的软链接，按需从备份目录恢复原文件。
@@ -178,11 +178,12 @@ Word 文档只记字体名，在老师电脑上用老师的字体显示，不用
 
 运行 `python3 _math_shared/drawing/math_fonts.py` 可以看当前实际用的字体。字体有版权，`_math_shared/assets/` 里的字体文件不进 Git。
 
-### 五个技能对应的文件夹
+### 六个技能对应的文件夹
 
 | 技能文件夹 | 做什么 | 详细规范 |
 |---|---|---|
 | `math-worksheet-pipeline` | 学案 | [SKILL.md](skills/math-worksheet-pipeline/SKILL.md)、[版式条款](skills/math-worksheet-pipeline/references/layout-spec.md)、[复盘记录](skills/math-worksheet-pipeline/references/lessons-learned.md) |
+| `math-vector-figure` | 矢量配图 | [SKILL.md](skills/math-vector-figure/SKILL.md) |
 | `math-exam-to-word` | 试卷转 Word | [SKILL.md](skills/math-exam-to-word/SKILL.md)、[每周四限时训练格式](skills/math-exam-to-word/references/weekly-exam-preset.md) |
 | `polya-math-diagram` | 解题思路图 | [SKILL.md](skills/polya-math-diagram/SKILL.md) |
 | `math-interactive-courseware` | 新课课件 | [SKILL.md](skills/math-interactive-courseware/SKILL.md)、[版式说明](skills/math-interactive-courseware/LAYOUTS.md) |
@@ -199,7 +200,7 @@ math-teaching-skills/
 │   ├── drawing/          # 矢量绘图、绘图脚本检查、字体查找
 │   ├── html/             # 课件编译、浏览器实测、课件外壳和组件
 │   └── assets/           # 本机字体（不进 Git）
-└── skills/               # 五个技能，见上表
+└── skills/               # 六个技能，见上表
 ```
 
 各技能 `scripts/`、`layers/` 下的同名文件大多是指向 `_math_shared/` 的相对软链接，比如两种课件的编译器是同一个文件。改共享代码只改 `_math_shared/` 里的原文件，不要把软链接换成复制的文件。新增共享脚本时，在需要它的技能里建相对链接：

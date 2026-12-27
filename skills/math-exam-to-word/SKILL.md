@@ -80,44 +80,43 @@ python3 \
 
 ---
 
-## 📐 `exam_figure_engine.py` 快速作图模板（仅需 15 行代码/图）
+## 📐 `TextbookFigure` 快速作图模板（详参 `math-vector-figure` 技能）
 
 ```python
 import os, sys
 sys.path.insert(0, "<本技能目录>/scripts")  # 替换为本 SKILL.md 所在目录下的 scripts 路径
-from exam_figure_engine import ExamFigure
+from textbook_figure_engine import TextbookFigure
 
-# 1. 创建 2400px (300 DPI) 画布并传入真实数学坐标 (y 轴向上为正)
-fig = ExamFigure(width_px=2400, height_px=1500)
+# 1. 按 Word 物理尺寸创建画布（内置 0.65/0.45/0.70 pt 线宽层级与 8.0 pt 字号）
+fig = TextbookFigure(width_cm=4.2, height_cm=3.2)
 A, B, C, D = (0, 3), (0, 0), (4, 0), (4, 3)
 P = (1.6, 3)
 
-# 2. 自动等比例缩放居中 (预留 22% 边距供字母标注与延长线)
-fig.fit_world([A, B, C, D], padding_ratio=0.22, equal_aspect=True)
+# 2. 自动等比例缩放居中
+fig.fit_world([A, B, C, D], margin_pt=8.0)
 
-# 3. 绘制多边形、线段、虚线辅助线、直角符号、角弧、等长短杠
-fig.draw_polygon([A, B, C, D], width=6)
-fig.draw_segment(A, C, width=5)
-fig.draw_segment(B, D, width=5)
-fig.draw_right_angle(B, A, C, size_px=36)
-fig.draw_angle_arc(C, B, A, label="1", radius_px=58)
+# 3. 绘制多边形、线段、直角符号、角弧、等长短杠
+fig.draw_polygon([A, B, C, D])
+fig.draw_segment(A, C)
+fig.draw_segment(B, D)
+fig.draw_right_angle(B, A, C)
+fig.draw_angle_arc(C, B, A, label="1")
 fig.draw_tick_marks(A, B, count=2)
 
 # 4. 智能防重叠标注（自动搜索远离所有线段的方向，自动斜体）
 fig.smart_label_polygon([A, B, C, D], ["A", "B", "C", "D"])
 fig.smart_label_point(P, "P", preferred_deg=90)
 
-# 5. 自动裁边并放大至 ≥2400px 宽度保存 (300 DPI)
-fig.save("fig_q6.png")
+# 5. 按实际内容裁边导出 600 DPI PNG
+fig.save("fig_q6.png", dpi=600)
 ```
 
 ### 多子图并排拼接（如 `图(a)`、`图(b)`、`图(c)`）
 ```python
-ExamFigure.combine_horizontal(
+TextbookFigure.combine_horizontal(
     [fig_a, fig_b, fig_c],
     captions=["图(a)", "图(b)", "图(c)"],
     output_path="fig_q20_combined.png",
-    min_width_px=2400
 )
 ```
 

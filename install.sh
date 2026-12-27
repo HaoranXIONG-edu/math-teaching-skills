@@ -12,7 +12,7 @@ Usage: ./install.sh [gemini|workbuddy|all]
 
 Targets:
   gemini      Install links into ~/.gemini/config/ (default)
-  workbuddy   Install all 5 skills into ~/.workbuddy/skills/
+  workbuddy   Install all 6 skills into ~/.workbuddy/skills/
   all         Install into both ~/.gemini/config/ and ~/.workbuddy/skills/
 EOF
 }
@@ -41,6 +41,7 @@ install_gemini() {
 
   backup_and_link "$REPO_DIR/_math_shared" "$skills_dir/_math_shared" "$backup_dir"
   backup_and_link "$REPO_DIR/skills/math-worksheet-pipeline" "$skills_dir/math-worksheet-pipeline" "$backup_dir"
+  backup_and_link "$REPO_DIR/skills/math-vector-figure" "$skills_dir/math-vector-figure" "$backup_dir"
   backup_and_link "$REPO_DIR/skills/math-interactive-courseware" "$skills_dir/math-interactive-courseware" "$backup_dir"
   backup_and_link "$REPO_DIR/skills/math-problem-explainer" "$skills_dir/math-problem-explainer" "$backup_dir"
 
@@ -54,6 +55,7 @@ install_workbuddy() {
   local backup_dir="$HOME/.workbuddy/.backup_math_skills_$(date +%Y%m%d_%H%M%S)"
 
   backup_and_link "$REPO_DIR/skills/math-worksheet-pipeline" "$skills_dir/math-worksheet-pipeline" "$backup_dir"
+  backup_and_link "$REPO_DIR/skills/math-vector-figure" "$skills_dir/math-vector-figure" "$backup_dir"
   backup_and_link "$REPO_DIR/skills/math-exam-to-word" "$skills_dir/math-exam-to-word" "$backup_dir"
   backup_and_link "$REPO_DIR/skills/polya-math-diagram" "$skills_dir/polya-math-diagram" "$backup_dir"
   backup_and_link "$REPO_DIR/skills/math-interactive-courseware" "$skills_dir/math-interactive-courseware" "$backup_dir"

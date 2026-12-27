@@ -15,6 +15,7 @@
 
 ## 2. 按任务路由到对应技能（具体产出格式见各技能 `SKILL.md`，共享底座位于仓库 `_math_shared/`）
 - **学生学案（`.docx`）新建、优化与审计**：使用 `math-worksheet-pipeline`（40 分钟容量守恒、四大板块、反循环证明、反例先行、`textbook_figure_engine.py` 600 DPI 真矢量绘图、原地 XML 修补与印前门禁）。
+- **教材/试卷标准矢量配图绘制**：使用 `math-vector-figure`（`textbook_figure_engine.py` 600 DPI 真矢量绘图、出版级 `0.65/0.45 pt` 线宽与 `7.5 pt` 字号、函数曲线齐平裁剪、阴影与 AST 可解性审计）。
 - **试卷转 Word / 独立配图重绘 / 每周四统考 6 页标准卷**：使用 `math-exam-to-word`（通用 JSON 驱动 `docx_exam_builder.py` + `textbook_figure_engine.py`，配图 $\ge 3$ 张时并发子智能体绘制；每周四限时训练/统考启用 `references/weekly-exam-preset.md` 6 页零表格、PDF 原图提取与 `<wpg:wgp>` 组合图注预设）。
 - **波利亚四步法解题讲义图**：使用 `polya-math-diagram`（2600×2160 px，数字角 `∠1, ∠2` 图文联动，大字号标准卷面推导）。
 - **整节新授课交互式 HTML 动态讲解课件**：使用 `math-interactive-courseware`（与定稿学案 1:1 对齐、全幅封面与四大教学板块、`layout-ppt` 29px 红字直排板书、`F–J` 版式、内置全屏真矢量画板与统一批注）。

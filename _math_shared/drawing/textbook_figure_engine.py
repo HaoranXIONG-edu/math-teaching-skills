@@ -45,14 +45,16 @@ class TextbookFigure:
         self,
         width_cm: float = 4.2,
         height_cm: float = 4.2,
-        main_lw_pt: float = 0.85,
-        aux_lw_pt: float = 0.55,
-        font_pt: float = 9.0,
+        main_lw_pt: float = 0.65,
+        aux_lw_pt: float = 0.45,
+        curve_lw_pt: float = 0.65,
+        font_pt: float = 7.5,
     ):
         self.width_pt = width_cm * PT_PER_CM
         self.height_pt = height_cm * PT_PER_CM
         self.main_lw = main_lw_pt
         self.aux_lw = aux_lw_pt
+        self.curve_lw = curve_lw_pt
         self.font_pt = font_pt
 
         self.pad_canvas = 42.0
@@ -86,7 +88,7 @@ class TextbookFigure:
         self.content_bounds[2] = max(self.content_bounds[2], x0, x1)
         self.content_bounds[3] = max(self.content_bounds[3], y0, y1)
 
-    def fit_world(self, points, margin_pt: float = 10.0):
+    def fit_world(self, points, margin_pt: float = 4.0):
         """将世界坐标等比例映射到目标物理宽高的画布内"""
         xs = [p[0] for p in points]
         ys = [p[1] for p in points]
@@ -115,7 +117,7 @@ class TextbookFigure:
     # ------------------------------------------------------------------
     # 矢量图元绘制
     # ------------------------------------------------------------------
-    def _draw_arrowhead_pt(self, p1, p2, size_pt: float = 4.2, color=(0, 0, 0)):
+    def _draw_arrowhead_pt(self, p1, p2, size_pt: float = 3.8, color=(0, 0, 0)):
         dx, dy = p2[0] - p1[0], p2[1] - p1[1]
         L = math.hypot(dx, dy)
         if L < 1e-4:
@@ -123,9 +125,9 @@ class TextbookFigure:
         ux, uy = dx / L, dy / L
         nx, ny = -uy, ux
         tip = p2
-        left = (tip[0] - ux * size_pt + nx * size_pt * 0.34, tip[1] - uy * size_pt + ny * size_pt * 0.34)
-        right = (tip[0] - ux * size_pt - nx * size_pt * 0.34, tip[1] - uy * size_pt - ny * size_pt * 0.34)
-        back = (tip[0] - ux * size_pt * 0.72, tip[1] - uy * size_pt * 0.72)
+        left = (tip[0] - ux * size_pt + nx * size_pt * 0.30, tip[1] - uy * size_pt + ny * size_pt * 0.30)
+        right = (tip[0] - ux * size_pt - nx * size_pt * 0.30, tip[1] - uy * size_pt - ny * size_pt * 0.30)
+        back = (tip[0] - ux * size_pt * 0.86, tip[1] - uy * size_pt * 0.86)
         shape = self.page.new_shape()
         shape.draw_polyline([fitz.Point(*tip), fitz.Point(*left), fitz.Point(*back), fitz.Point(*right)])
         shape.finish(color=None, fill=color, closePath=True)
@@ -137,7 +139,7 @@ class TextbookFigure:
         self, P1, P2,
         width: float = None,
         dashed: bool = False,
-        dash_pattern: str = "[2.6 1.9] 0",
+        dash_pattern: str = "[2.0 1.5] 0",
         color=(0, 0, 0),
         arrow: bool = False,
         line_cap: int = 0,
@@ -148,8 +150,17 @@ class TextbookFigure:
             width = self.aux_lw if dashed else self.main_lw
         self._reg_seg(p1, p2)
 
+        line_end = p2
+        arrow_size = min(4.0, max(3.4, width * 6.0))
+        if arrow:
+            dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+            L = math.hypot(dx, dy)
+            pullback = arrow_size * 0.75
+            if L > pullback + 1e-4:
+                line_end = (p2[0] - dx / L * pullback, p2[1] - dy / L * pullback)
+
         shape = self.page.new_shape()
-        shape.draw_line(fitz.Point(*p1), fitz.Point(*p2))
+        shape.draw_line(fitz.Point(*p1), fitz.Point(*line_end))
         shape.finish(
             color=color,
             width=width,
@@ -159,18 +170,20 @@ class TextbookFigure:
         )
         shape.commit()
         if arrow:
-            self._draw_arrowhead_pt(p1, p2, size_pt=max(3.8, width * 5.0), color=color)
+            self._draw_arrowhead_pt(p1, p2, size_pt=arrow_size, color=color)
 
     def draw_polygon(
         self, points,
         closed: bool = True,
         width: float = None,
         dashed: bool = False,
-        dash_pattern: str = "[2.6 1.9] 0",
+        dash_pattern: str = "[2.0 1.5] 0",
         color=(0, 0, 0),
         fill=None,
+        line_cap: int = 0,
+        line_join: int = 1,
     ):
-        """使用封闭/连续矢量路径 + miter join，保证折线/多边形顶点绝对尖锐无缺口"""
+        """使用封闭/连续矢量路径 + 默认 round join，避免锐角顶点斜接外伸刺穿轴线或曲线"""
         pts = [self.to_pt(P) for P in points]
         if width is None:
             width = self.aux_lw if dashed else self.main_lw
@@ -186,8 +199,8 @@ class TextbookFigure:
             width=width,
             closePath=closed,
             dashes=dash_pattern if dashed else None,
-            lineCap=0,
-            lineJoin=0,
+            lineCap=line_cap,
+            lineJoin=line_join,
         )
         shape.commit()
 
@@ -195,7 +208,7 @@ class TextbookFigure:
         self, center, radius_world: float,
         width: float = None,
         dashed: bool = False,
-        dash_pattern: str = "[2.6 1.9] 0",
+        dash_pattern: str = "[2.0 1.5] 0",
         color=(0, 0, 0),
         fill=None,
     ):
@@ -261,8 +274,8 @@ class TextbookFigure:
         )
         shape.commit()
 
-    def draw_point_dot(self, P, radius_pt: float = 1.05, color=(0, 0, 0)):
-        """教材标准小圆点：仅用于圆心或孤立点，默认半径 1.05 pt（直径约 2.1 pt）"""
+    def draw_point_dot(self, P, radius_pt: float = 0.95, color=(0, 0, 0)):
+        """教材标准小圆点：仅用于圆心或孤立点，默认半径 0.95 pt（直径约 1.9 pt）"""
         x, y = self.to_pt(P)
         self._expand_bounds(x - radius_pt, y - radius_pt, x + radius_pt, y + radius_pt)
         shape = self.page.new_shape()
@@ -270,7 +283,7 @@ class TextbookFigure:
         shape.finish(color=None, fill=color)
         shape.commit()
 
-    def draw_right_angle(self, vertex, P1, P2, size_pt: float = 4.5, width: float = None, color=(0, 0, 0)):
+    def draw_right_angle(self, vertex, P1, P2, size_pt: float = 4.2, width: float = None, color=(0, 0, 0)):
         """教材标准小巧直角符号（默认边长 4.5 pt ≈ 1.6 mm，线宽 0.55 pt）"""
         v = self.to_pt(vertex)
         a = self.to_pt(P1)
@@ -300,9 +313,9 @@ class TextbookFigure:
 
     def draw_angle_arc(
         self, vertex, P1, P2,
-        radius_pt: float = 9.5,
+        radius_pt: float = 8.0,
         label: str = None,
-        label_offset_pt: float = 5.2,
+        label_offset_pt: float = 4.2,
         double: bool = False,
         width: float = None,
         font_pt: float = None,
@@ -315,7 +328,7 @@ class TextbookFigure:
         if width is None:
             width = self.aux_lw
         if font_pt is None:
-            font_pt = self.font_pt * 0.92
+            font_pt = self.font_pt * 0.88
 
         ang1 = math.atan2(a[1] - v[1], a[0] - v[0])
         ang2 = math.atan2(b[1] - v[1], b[0] - v[0])
@@ -378,17 +391,202 @@ class TextbookFigure:
     def draw_axes(self, x_range, y_range, origin_label: str = "O", x_label: str = "x", y_label: str = "y", width: float = None, font_pt: float = None):
         """标准教材平面直角坐标系"""
         if width is None:
-            width = self.aux_lw * 1.15
+            width = self.aux_lw
         if font_pt is None:
             font_pt = self.font_pt
         xmin, xmax = x_range
         ymin, ymax = y_range
         self.draw_segment((xmin, 0), (xmax, 0), width=width, arrow=True)
         self.draw_segment((0, ymin), (0, ymax), width=width, arrow=True)
-        self.smart_label_point((xmax, 0), x_label, dist_pt=5.5, preferred_deg=-55, font_pt=font_pt)
-        self.smart_label_point((0, ymax), y_label, dist_pt=5.5, preferred_deg=145, font_pt=font_pt)
+        self.draw_math_label_world((xmax, 0), x_label, offset_pt=(-1.8, 5.5), font_pt=font_pt)
+        self.draw_math_label_world((0, ymax), y_label, offset_pt=(-5.5, 2.0), font_pt=font_pt)
         if origin_label:
-            self.smart_label_point((0, 0), origin_label, dist_pt=5.8, preferred_deg=-135, font_pt=font_pt)
+            self.draw_math_label_world((0, 0), origin_label, offset_pt=(-4.8, 5.5), font_pt=font_pt)
+
+    def draw_function_curve(
+        self,
+        fn,
+        x_range,
+        y_clip=None,
+        samples: int = 160,
+        width: float = None,
+        dashed: bool = False,
+        dash_pattern: str = "[2.0 1.5] 0",
+        color=(0, 0, 0),
+        register_step: int = 4,
+    ):
+        """
+        绘制通用函数曲线：自动处理间断/渐近线跳变，支持 y_clip 齐平裁剪与圆头收口。
+        """
+        if width is None:
+            width = self.aux_lw if dashed else self.curve_lw
+        xmin, xmax = x_range
+        if samples < 2 or xmax <= xmin:
+            return
+
+        y_min_clip, y_max_clip = y_clip if y_clip is not None else (-1e18, 1e18)
+        y_span = (y_max_clip - y_min_clip) if y_clip is not None else None
+
+        def _eval_y(x):
+            try:
+                y = fn(x)
+            except Exception:
+                return None
+            if y is None or not math.isfinite(y):
+                return None
+            return y
+
+        def _clip_crossing(p_in, p_out):
+            x1, y1 = p_in
+            x2, y2 = p_out
+            dy = y2 - y1
+            if abs(dy) < 1e-12:
+                return p_in
+            if y2 > y_max_clip:
+                t = (y_max_clip - y1) / dy
+                return (x1 + t * (x2 - x1), y_max_clip)
+            if y2 < y_min_clip:
+                t = (y_min_clip - y1) / dy
+                return (x1 + t * (x2 - x1), y_min_clip)
+            return p_out
+
+        def _flush_branch(pts):
+            if len(pts) < 2:
+                return
+            pt_list = [self.to_pt(p) for p in pts]
+            for idx in range(0, len(pt_list) - 1, max(1, register_step)):
+                nxt = min(len(pt_list) - 1, idx + max(1, register_step))
+                self._reg_seg(pt_list[idx], pt_list[nxt])
+            for pt in pt_list:
+                self._expand_bounds(pt[0], pt[1], pt[0], pt[1])
+            shape = self.page.new_shape()
+            shape.draw_polyline([fitz.Point(*p) for p in pt_list])
+            shape.finish(
+                color=color,
+                width=width,
+                closePath=False,
+                dashes=dash_pattern if dashed else None,
+                lineCap=1,
+                lineJoin=1,
+            )
+            shape.commit()
+
+        branch = []
+        prev_pt = None
+        prev_in = False
+        for i in range(samples):
+            x = xmin + (xmax - xmin) * i / (samples - 1)
+            y = _eval_y(x)
+            if y is None:
+                _flush_branch(branch)
+                branch = []
+                prev_pt = None
+                prev_in = False
+                continue
+
+            cur_in = (y_min_clip <= y <= y_max_clip)
+            if prev_pt is not None:
+                jump_limit = (y_span * 1.15) if y_span is not None else 1e6
+                if abs(y - prev_pt[1]) > jump_limit:
+                    _flush_branch(branch)
+                    branch = []
+                    prev_in = False
+
+            if cur_in:
+                if not prev_in and prev_pt is not None and not branch:
+                    branch.append(_clip_crossing((x, y), prev_pt))
+                branch.append((x, y))
+            else:
+                if prev_in and prev_pt is not None:
+                    branch.append(_clip_crossing(prev_pt, (x, y)))
+                    _flush_branch(branch)
+                    branch = []
+                elif branch:
+                    _flush_branch(branch)
+                    branch = []
+
+            prev_pt = (x, y)
+            prev_in = cur_in
+
+        _flush_branch(branch)
+
+    def draw_hyperbola(
+        self,
+        k: float,
+        x_range,
+        y_clip=None,
+        samples: int = 160,
+        width: float = None,
+        dashed: bool = False,
+        color=(0, 0, 0),
+    ):
+        """绘制反比例函数 y=k/x，自动按 x=0 拆正负两支并齐平裁剪"""
+        xmin, xmax = x_range
+        eps = max(1e-4, (xmax - xmin) * 1e-4)
+        branches = []
+        if xmin < -eps:
+            branches.append((xmin, min(xmax, -eps)))
+        if xmax > eps:
+            branches.append((max(xmin, eps), xmax))
+        for bx0, bx1 in branches:
+            if bx1 > bx0:
+                self.draw_function_curve(
+                    lambda x, _k=k: _k / x,
+                    (bx0, bx1),
+                    y_clip=y_clip,
+                    samples=samples,
+                    width=width,
+                    dashed=dashed,
+                    color=color,
+                )
+
+    def draw_shaded_polygon(
+        self,
+        points,
+        mode: str = "gray",
+        gray_level: float = 0.88,
+        hatch_spacing_pt: float = 3.2,
+        hatch_lw: float = 0.35,
+        color=(0, 0, 0),
+    ):
+        """绘制浅灰填充或 45° 细斜线剖面阴影（适配黑白印刷/油印）"""
+        if len(points) < 3:
+            return
+        pts = [self.to_pt(P) for P in points]
+        for pt in pts:
+            self._expand_bounds(pt[0], pt[1], pt[0], pt[1])
+
+        if mode == "gray":
+            shape = self.page.new_shape()
+            shape.draw_polyline([fitz.Point(*p) for p in pts])
+            shape.finish(color=None, fill=(gray_level, gray_level, gray_level), closePath=True)
+            shape.commit()
+            return
+
+        if mode == "hatch":
+            # 45° 细斜线：在点坐标系满足 x + y = c
+            cs = [p[0] + p[1] for p in pts]
+            c_min, c_max = min(cs), max(cs)
+            step = hatch_spacing_pt * math.sqrt(2.0)
+            n = len(pts)
+            c = c_min + step * 0.5
+            shape = self.page.new_shape()
+            while c < c_max:
+                inters = []
+                for i in range(n):
+                    x1, y1 = pts[i]
+                    x2, y2 = pts[(i + 1) % n]
+                    f1 = x1 + y1 - c
+                    f2 = x2 + y2 - c
+                    if (f1 <= 0 < f2) or (f2 <= 0 < f1):
+                        t = -f1 / (f2 - f1)
+                        inters.append((x1 + t * (x2 - x1), y1 + t * (y2 - y1)))
+                inters.sort(key=lambda p: p[0])
+                for j in range(0, len(inters) - 1, 2):
+                    shape.draw_line(fitz.Point(*inters[j]), fitz.Point(*inters[j + 1]))
+                c += step
+            shape.finish(color=color, width=hatch_lw, lineCap=0)
+            shape.commit()
 
     # ------------------------------------------------------------------
     # 数学文字分词与智能避让标注
@@ -494,7 +692,7 @@ class TextbookFigure:
         self,
         P,
         text: str,
-        dist_pt: float = 5.8,
+        dist_pt: float = 3.5,
         preferred_deg: float = None,
         font_pt: float = None,
         color=(0, 0, 0),
@@ -565,7 +763,7 @@ class TextbookFigure:
 
         return self.draw_math_label_pt(best_center, text, font_pt=font_pt, color=color)
 
-    def smart_label_polygon(self, points, labels, dist_pt: float = 5.8, font_pt: float = None, color=(0, 0, 0)):
+    def smart_label_polygon(self, points, labels, dist_pt: float = 3.5, font_pt: float = None, color=(0, 0, 0)):
         """自动沿多边形各顶点的外角平分线方向标注字母"""
         n = len(points)
         for i, (P, lbl) in enumerate(zip(points, labels)):
@@ -602,8 +800,8 @@ class TextbookFigure:
         sub_figs,
         captions=None,
         output_path: str = "combined.png",
-        gap_cm: float = 1.0,
-        caption_font_pt: float = 8.5,
+        gap_cm: float = 0.65,
+        caption_font_pt: float = 8.0,
         dpi: int = 600,
         pad_pt: float = 3.0,
     ):
