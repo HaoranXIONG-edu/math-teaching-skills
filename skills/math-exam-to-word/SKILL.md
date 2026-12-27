@@ -68,6 +68,18 @@ python3 \
 
 ---
 
+## 🖥️ LibreOffice 无头转 PDF 校验环境（macOS，已一次性配置）
+
+用 `soffice --headless --convert-to pdf` 把 `.docx` 转成 PDF 做版式校验时，若汉字渲染成方框，根因是 LO 字体列表里没有任何 CJK 轮廓字体（本机无 fontconfig，`fc-list`/`fc-cache` 不可用）。本环境已把常用中文字体安装到 LO profile 的持久目录，启动自动加载、不随 LO 升级丢失：
+
+- 字体目录：`~/Library/Application Support/LibreOffice/4/user/fonts/`（SimSun.ttc / SimHei.ttf / Kaiti.ttf / Fangsong.ttf / NotoSansCJKsc-Regular.otf）
+- 重装 LO 或换机后一键恢复：`bash <共享目录>/_math_shared/word/setup_lo_cjk_fonts.sh`
+- 已验证可命中的 eastAsia 名：`宋体`/`SimSun`、`黑体`/`SimHei`、`楷体`/`Kaiti`、`仿宋`/`FangSong`、`Noto Sans CJK SC`、`Songti SC`、`STSong`；中文名未精确命中时回退到同族 CJK 字体，不影响版式校验。
+- 校验命令：`soffice --headless --convert-to pdf <file.docx> --outdir <dir>`；转前可删 `~/Library/Application Support/LibreOffice/4/cache` 强制重扫字体。
+- 注意：不同 CJK 字体字宽不同，回退字体偏窄时可能把标准 6 页压成 5 页；以 SimSun 标准字宽下的页数为准。
+
+---
+
 ## 📐 `exam_figure_engine.py` 快速作图模板（仅需 15 行代码/图）
 
 ```python
