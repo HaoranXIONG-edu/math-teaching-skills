@@ -1788,6 +1788,13 @@
         const isPenActive = Boolean(getPenOn());
         if (!isPenActive) {
           if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+          inkSettings.tool = 'pen';
+          inkSettings.color = '#d94040';
+          inkSettings.dashed = false;
+          if (global.inkToolProfiles?.pen) {
+            global.inkToolProfiles.pen.color = '#d94040';
+            global.inkToolProfiles.pen.dashed = false;
+          }
           penBtn?.click();
           openWheel();
         } else if (tapTimer) {
@@ -1814,11 +1821,19 @@
       if (sector) {
         const id = sector.dataset.sector;
         if (id === 'red') {
+          if (global.inkToolProfiles?.pen) {
+            global.inkToolProfiles.pen.dashed = false;
+            global.inkToolProfiles.pen.color = '#d94040';
+          }
           selectNativeTool('pen');
           inkSettings.dashed = false;
           applyColorToEngine('#d94040', 'pen');
           closeWheel();
         } else if (id === 'blue') {
+          if (global.inkToolProfiles?.pen) {
+            global.inkToolProfiles.pen.dashed = false;
+            global.inkToolProfiles.pen.color = '#2563eb';
+          }
           selectNativeTool('pen');
           inkSettings.dashed = false;
           applyColorToEngine('#2563eb', 'pen');
@@ -1846,6 +1861,13 @@
           document.getElementById('inkUndo')?.click();
           setTimeout(syncRadialState, 30);
         } else if (id === 'exit') {
+          inkSettings.tool = 'pen';
+          inkSettings.color = '#d94040';
+          inkSettings.dashed = false;
+          if (global.inkToolProfiles?.pen) {
+            global.inkToolProfiles.pen.dashed = false;
+            global.inkToolProfiles.pen.color = '#d94040';
+          }
           closeWheel();
           document.getElementById('inkExit')?.click();
         }
